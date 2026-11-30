@@ -1,0 +1,236 @@
+@import './styles/tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-size: var(--fs-body);
+    line-height: 1.6;
+    font-weight: 400;
+    margin: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    margin: 0;
+  }
+
+  h1 {
+    font-size: var(--fs-h1);
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+
+  h2 {
+    font-size: var(--fs-h2);
+    line-height: 1.15;
+  }
+
+  h3 {
+    font-size: var(--fs-h3);
+    line-height: 1.3;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  /* Inputs must be at least 16px, otherwise iPhones zoom in on focus */
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: .01ms !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+
+  /* Page container and section rhythm. Use these on every page. */
+  .container-page {
+    width: 100%;
+    max-width: var(--maxw);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  .section {
+    padding-block: var(--section-y);
+  }
+
+  .section-head {
+    margin-bottom: var(--stack-lg);
+  }
+
+  .section-sub {
+    color: var(--text-2);
+    font-size: var(--fs-lead);
+    line-height: 1.5;
+    margin-top: 8px;
+    max-width: 60ch;
+  }
+
+  .text-secondary {
+    color: var(--text-2);
+    font-size: var(--fs-small);
+    line-height: 1.5;
+  }
+
+  .price {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 0 28px;
+    border-radius: var(--r-btn);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color var(--t) var(--ease), transform var(--t) var(--ease);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  .btn-secondary {
+    background: #fff;
+    color: var(--text);
+    border-color: var(--text);
+  }
+
+  .btn-secondary:hover {
+    background: var(--surface);
+  }
+
+  /* Chips */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line);
+    background: #fff;
+    font-size: var(--fs-small);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .chip[aria-pressed="true"] {
+    background: var(--text);
+    color: #fff;
+    border-color: var(--text);
+  }
+
+  /* Borderless Airbnb-style card */
+  .pkg-card {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .pkg-card .photo {
+    border-radius: var(--r-card);
+    overflow: hidden;
+    aspect-ratio: 20 / 19;
+    background: var(--surface);
+  }
+
+  .pkg-card .photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 300ms var(--ease);
+  }
+
+  .pkg-card:hover .photo img {
+    transform: scale(1.03);
+  }
+
+  .pkg-card .meta {
+    padding-top: 14px;
+    display: grid;
+    gap: 4px;
+  }
+
+  .pkg-card .title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .card-grid {
+    display: grid;
+    gap: 40px 24px;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
+/* Hide scrollbar while preserving scroll functionality */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
