@@ -5,10 +5,14 @@ import { useTravelChat } from '../features/chat/ChatContext';
 import { QUICK_CUSTOMER_QUESTIONS, INTENT_LABELS } from '../features/chat/constants';
 import { FormattedReply } from '../features/chat/FormattedReply';
 import { SITE_CONFIG, getWhatsAppLink } from '../config/site';
+import { trackWhatsAppClick } from '../utils/tracking';
 
 export const FloatingChatbot: React.FC = () => {
   const location = useLocation();
   const isPackageDetail = location.pathname.startsWith('/package/');
+  const isPackagesList = location.pathname.startsWith('/packages');
+  const isReviewOrAuth =
+    location.pathname.startsWith('/cabs/review') || location.pathname.startsWith('/login');
 
   const {
     messages,
@@ -60,13 +64,20 @@ export const FloatingChatbot: React.FC = () => {
     await sendMessage(text);
   };
 
-  // Avoid overlapping mobile sticky bar on /package/:slug below 1024px
+  // Position cleanly above sticky mobile bars (/package/:slug sticky bar & /packages mobile Filters pill)
   const positionClass = isPackageDetail
     ? 'bottom-24 lg:bottom-6 right-4 sm:right-6'
+    : isPackagesList
+    ? 'bottom-20 sm:bottom-6 right-4 sm:right-6'
     : 'bottom-5 sm:bottom-6 right-4 sm:right-6';
 
+  // Hide WhatsApp button on pages/states where space is tight or a primary WhatsApp CTA already exists
+  const hideFloatingWhatsApp = isWidgetOpen || isReviewOrAuth;
+
+  const zIndexClass = isWidgetOpen ? 'z-[60]' : 'z-20';
+
   return (
-    <div className={`fixed ${positionClass} z-50 flex flex-col items-end`}>
+    <div className={`fixed ${positionClass} ${zIndexClass} flex flex-col items-end`}>
       {/* ── EXPANDED CHAT WINDOW ───────────────────────────────────────────────── */}
       {isWidgetOpen && (
         <div
@@ -259,26 +270,46 @@ export const FloatingChatbot: React.FC = () => {
         </div>
       )}
 
-      {/* ── FLOATING LAUNCHER BUTTON (BOTTOM RIGHT) ────────────────────────────── */}
-      <button
-        type="button"
-        onClick={() => setIsWidgetOpen(!isWidgetOpen)}
-        aria-expanded={isWidgetOpen}
-        aria-label={isWidgetOpen ? 'Close AadiYatra AI Assistant' : 'Open AadiYatra AI Assistant'}
-        className="min-h-[52px] px-4 sm:px-5 rounded-pill bg-accent hover:bg-accent-hover text-white shadow-sh-2 border border-white/15 flex items-center gap-2.5 cursor-pointer transition-transform active:scale-95"
-      >
-        {isWidgetOpen ? (
-          <>
-            <X className="w-5 h-5 shrink-0" />
-            <span className="text-sm font-semibold">Close AI</span>
-          </>
-        ) : (
-          <>
-            <MessageCircle className="w-5 h-5 shrink-0" />
-            <span className="text-sm font-semibold whitespace-nowrap">Ask AadiYatra AI</span>
-          </>
+      {/* ── UNIFIED FLOATING DOCK: WHATSAPP + ASK AI IN ONE CONTAINER ──────── */}
+      <div className="flex items-center gap-2.5">
+        {!hideFloatingWhatsApp && (
+          <a
+            href={getWhatsAppLink('Hi AadiYatra, I would like to plan a Himalayan tour package.')}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackWhatsAppClick('floating_button')}
+            aria-label="Chat with AadiYatra on WhatsApp"
+            title="Chat on WhatsApp"
+            className={`${
+              isPackageDetail ? 'hidden lg:flex' : 'flex'
+            } w-12 h-12 rounded-full bg-[#25D366] text-white items-center justify-center shadow-sh-2 hover:scale-105 transition-transform shrink-0 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#25D366]`}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12.031 2c-5.508 0-9.985 4.477-9.985 9.985 0 1.761.459 3.477 1.332 4.989L2 22l5.161-1.354a9.927 9.927 0 0 0 4.87 1.259h.004c5.507 0 9.985-4.477 9.985-9.985C22.02 6.477 17.542 2 12.031 2zm5.82 14.129c-.244.686-1.42 1.309-1.956 1.393-.537.085-1.229.119-1.996-.129-.465-.152-1.066-.35-1.838-.684-3.238-1.405-5.361-4.686-5.523-4.903-.162-.218-1.319-1.756-1.319-3.35 0-1.593.834-2.378 1.131-2.695.298-.318.65-.397.868-.397.217 0 .434.002.624.012.204.01.474-.078.741.564.272.656.925 2.259 1.006 2.424.082.165.136.359.027.576-.109.217-.163.352-.326.543-.163.19-.344.425-.491.571-.163.163-.334.341-.144.667.19.326.845 1.392 1.815 2.256 1.248 1.112 2.301 1.456 2.627 1.62.326.163.517.136.707-.082.19-.217.815-.95 1.032-1.276.218-.326.435-.272.733-.163.299.109 1.898.895 2.224 1.058.326.163.543.245.624.381.082.136.082.788-.162 1.474z" />
+            </svg>
+          </a>
         )}
-      </button>
+
+        <button
+          type="button"
+          onClick={() => setIsWidgetOpen(!isWidgetOpen)}
+          aria-expanded={isWidgetOpen}
+          aria-label={isWidgetOpen ? 'Close AadiYatra AI Assistant' : 'Open AadiYatra AI Assistant'}
+          className="min-h-[50px] px-4 sm:px-5 rounded-pill bg-accent hover:bg-accent-hover text-white shadow-sh-2 border border-white/15 flex items-center gap-2.5 cursor-pointer transition-transform active:scale-95"
+        >
+          {isWidgetOpen ? (
+            <>
+              <X className="w-5 h-5 shrink-0" />
+              <span className="text-sm font-semibold">Close AI</span>
+            </>
+          ) : (
+            <>
+              <MessageCircle className="w-5 h-5 shrink-0" />
+              <span className="text-sm font-semibold whitespace-nowrap">Ask AadiYatra AI</span>
+            </>
+          )}
+        </button>
+      </div>
     </div>
   );
 };

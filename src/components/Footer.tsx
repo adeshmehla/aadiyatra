@@ -1,14 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { SITE_CONFIG, getWhatsAppLink } from '../config/site';
-import { trackWhatsAppClick } from '../utils/tracking';
+import { SITE_CONFIG } from '../config/site';
 
 export const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
-  const whatsappUrl = getWhatsAppLink('Hi AadiYatra, I would like to plan a Himalayan tour package.');
 
   return (
-    <>
       <footer id="footer-contact" className="bg-white border-t border-line-soft section text-text">
         <div className="container-page">
           
@@ -118,20 +115,5 @@ export const Footer: React.FC = () => {
 
         </div>
       </footer>
-
-      {/* Floating Small WhatsApp Icon Button */}
-      <a
-        href={whatsappUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={() => trackWhatsAppClick('floating_button')}
-        aria-label="Chat with AadiYatra on WhatsApp"
-        className="fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-sh-2 hover:scale-105 transition-transform duration-fast focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#25D366]"
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12.031 2c-5.508 0-9.985 4.477-9.985 9.985 0 1.761.459 3.477 1.332 4.989L2 22l5.161-1.354a9.927 9.927 0 0 0 4.87 1.259h.004c5.507 0 9.985-4.477 9.985-9.985C22.02 6.477 17.542 2 12.031 2zm5.82 14.129c-.244.686-1.42 1.309-1.956 1.393-.537.085-1.229.119-1.996-.129-.465-.152-1.066-.35-1.838-.684-3.238-1.405-5.361-4.686-5.523-4.903-.162-.218-1.319-1.756-1.319-3.35 0-1.593.834-2.378 1.131-2.695.298-.318.65-.397.868-.397.217 0 .434.002.624.012.204.01.474-.078.741.564.272.656.925 2.259 1.006 2.424.082.165.136.359.027.576-.109.217-.163.352-.326.543-.163.19-.344.425-.491.571-.163.163-.334.341-.144.667.19.326.845 1.392 1.815 2.256 1.248 1.112 2.301 1.456 2.627 1.62.326.163.517.136.707-.082.19-.217.815-.95 1.032-1.276.218-.326.435-.272.733-.163.299.109 1.898.895 2.224 1.058.326.163.543.245.624.381.082.136.082.788-.162 1.474z"/>
-        </svg>
-      </a>
-    </>
   );
 };
