@@ -1,0 +1,6 @@
+# Environment secrets (do not commit)
+.env
+.env.local
+.env.*.local
+.DS_Store
+server/db/data.json

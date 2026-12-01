@@ -7,26 +7,26 @@ export default {
   theme: {
     extend: {
       colors: {
-        bg: 'var(--bg)',
-        surface: 'var(--surface)',
+        bg: 'rgb(var(--bg-rgb) / <alpha-value>)',
+        surface: 'rgb(var(--surface-rgb) / <alpha-value>)',
         text: {
-          DEFAULT: 'var(--text)',
-          2: 'var(--text-2)',
-          3: 'var(--text-3)',
+          DEFAULT: 'rgb(var(--text-rgb) / <alpha-value>)',
+          2: 'rgb(var(--text-2-rgb) / <alpha-value>)',
+          3: 'rgb(var(--text-3-rgb) / <alpha-value>)',
         },
         line: {
-          DEFAULT: 'var(--line)',
-          soft: 'var(--line-soft)',
+          DEFAULT: 'rgb(var(--line-rgb) / <alpha-value>)',
+          soft: 'rgb(var(--line-soft-rgb) / <alpha-value>)',
         },
         accent: {
-          DEFAULT: 'var(--accent)',
-          hover: 'var(--accent-hover)',
-          soft: 'var(--accent-soft)',
+          DEFAULT: 'rgb(var(--accent-rgb) / <alpha-value>)',
+          hover: 'rgb(var(--accent-hover-rgb) / <alpha-value>)',
+          soft: 'rgb(var(--accent-soft-rgb) / <alpha-value>)',
         },
-        danger: 'var(--danger)',
+        danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
         notice: {
-          bg: 'var(--notice-bg)',
-          line: 'var(--notice-line)',
+          bg: 'rgb(var(--notice-bg-rgb) / <alpha-value>)',
+          line: 'rgb(var(--notice-line-rgb) / <alpha-value>)',
         },
       },
       borderRadius: {

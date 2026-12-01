@@ -408,8 +408,14 @@ export const PackagesPage: React.FC = () => {
             />
           </div>
 
-          {/* Right: WhatsApp Contact */}
+          {/* Right: Cab Booking + WhatsApp Contact */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <Link
+              to="/cabs"
+              className="hidden lg:inline-flex items-center px-3.5 min-h-[44px] rounded-btn border border-line hover:border-text text-sm font-semibold text-text bg-white transition-colors"
+            >
+              Cab Booking
+            </Link>
             <a
               href={`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(
                 `Hi ${SITE_CONFIG.brandName}, I'm viewing packages for ${titleDestPart}.`

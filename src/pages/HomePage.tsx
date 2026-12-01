@@ -6,6 +6,7 @@ import { TripTypeRow } from '../components/TripTypeRow';
 import { PopularPackages } from '../components/PopularPackages';
 import { WhyUs } from '../components/WhyUs';
 import { HowItWorks } from '../components/HowItWorks';
+import { FaqSection } from '../components/FaqSection';
 import { FinalCta } from '../components/FinalCta';
 import { Footer } from '../components/Footer';
 import { RegionId } from '../data/destinations';
@@ -41,7 +42,10 @@ export const HomePage: React.FC = () => {
         {/* G. How it works */}
         <HowItWorks />
 
-        {/* H. Final CTA */}
+        {/* H. FAQ section with AadiYatra AI Advisor at top */}
+        <FaqSection />
+
+        {/* I. Final CTA */}
         <FinalCta />
       </main>
 

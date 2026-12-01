@@ -1,0 +1,11 @@
+{
+  "rewrites": [
+    { "source": "/api/chat", "destination": "/api/chat" },
+    { "source": "/api/models", "destination": "/api/models" },
+    { "source": "/api/auth/(.*)", "destination": "/api/cabs-api" },
+    { "source": "/api/cabs/(.*)", "destination": "/api/cabs-api" },
+    { "source": "/api/cabs", "destination": "/api/cabs-api" },
+    { "source": "/api/admin/(.*)", "destination": "/api/cabs-api" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

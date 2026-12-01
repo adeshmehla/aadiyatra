@@ -54,11 +54,11 @@ export const Footer: React.FC = () => {
                 Company & Policies
               </h3>
               <ul className="space-y-2.5 text-sm text-secondary">
-                <li><a href="/about" className="hover:text-text transition-colors">About</a></li>
-                <li><a href="/contact" className="hover:text-text transition-colors">Contact</a></li>
-                <li><a href="/policies#cancellation" className="hover:text-text transition-colors">Cancellation policy</a></li>
-                <li><a href="/policies#privacy" className="hover:text-text transition-colors">Privacy policy</a></li>
-                <li><a href="/policies#terms" className="hover:text-text transition-colors">Terms and conditions</a></li>
+                <li><Link to="/cabs" className="hover:text-text transition-colors font-medium text-text">Private Outstation Cab Booking</Link></li>
+                <li><Link to="/my-bookings" className="hover:text-text transition-colors">Track Cab Bookings</Link></li>
+                <li><Link to="/admin/cabs" className="hover:text-text transition-colors">Operations Console</Link></li>
+                <li><Link to="/packages" className="hover:text-text transition-colors">All Tour Packages</Link></li>
+                <li><a href="/#faq" className="hover:text-text transition-colors">FAQs & Support</a></li>
               </ul>
             </div>
 

@@ -26,10 +26,11 @@ export const PackageDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
 
-  // 1. Locate Package Data
+  // 1. Locate Package Data (handle optional trailing slash gracefully)
+  const cleanSlug = slug ? slug.replace(/\/+$/, '') : '';
   const pkg: PackageItem | undefined = useMemo(() => {
-    return PACKAGES.find(p => p.slug === slug);
-  }, [slug]);
+    return PACKAGES.find(p => p.slug === cleanSlug);
+  }, [cleanSlug]);
 
   // Reactive URL search params
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
@@ -151,16 +152,16 @@ export const PackageDetailPage: React.FC = () => {
       });
 
       const newUrl = `${location.pathname}?${next.toString()}`;
-      window.history.replaceState(null, '', newUrl);
+      window.history.replaceState(window.history.state, '', newUrl);
 
       // Also persist to sessionStorage
       try {
-        sessionStorage.setItem(`${STORAGE_KEY_PREFIX}${slug}`, JSON.stringify(newSelection));
+        sessionStorage.setItem(`${STORAGE_KEY_PREFIX}${cleanSlug}`, JSON.stringify(newSelection));
       } catch {
         // Ignored
       }
     },
-    [location.pathname, location.search, slug]
+    [location.pathname, location.search, cleanSlug]
   );
 
   // Sync state changes to URL

@@ -14,6 +14,21 @@
   --notice-bg: #FFF8E6;
   --notice-line: #F0D58A;
 
+  /* RGB channels so Tailwind alpha modifiers (/10, /25, /60) work across all components */
+  --bg-rgb: 255 255 255;
+  --surface-rgb: 247 247 247;
+  --text-rgb: 34 34 34;
+  --text-2-rgb: 94 94 94;
+  --text-3-rgb: 138 138 138;
+  --line-rgb: 221 221 221;
+  --line-soft-rgb: 235 235 235;
+  --accent-rgb: 36 92 72;
+  --accent-hover-rgb: 27 72 56;
+  --accent-soft-rgb: 232 240 236;
+  --danger-rgb: 193 53 21;
+  --notice-bg-rgb: 255 248 230;
+  --notice-line-rgb: 240 213 138;
+
   /* radius */
   --r-card: 16px;
   --r-input: 12px;

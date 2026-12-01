@@ -3,6 +3,15 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { HomePage } from './pages/HomePage';
 import { PackagesPage } from './pages/PackagesPage';
 import { PackageDetailPage } from './pages/PackageDetailPage';
+import { CabBookingPage } from './pages/CabBookingPage';
+import { CabReviewPage } from './pages/CabReviewPage';
+import { AuthPage } from './pages/AuthPage';
+import { MyBookingsPage } from './pages/MyBookingsPage';
+import { BookingDetailPage } from './pages/BookingDetailPage';
+import { AdminCabsPage } from './pages/AdminCabsPage';
+import { ChatProvider } from './features/chat/ChatContext';
+import { AuthProvider } from './context/AuthContext';
+import { FloatingChatbot } from './components/FloatingChatbot';
 
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
@@ -15,20 +24,31 @@ const ScrollToTop: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
-      <ScrollToTop />
-      <Routes>
-        {/* Stage 1: Home Page */}
-        <Route path="/" element={<HomePage />} />
+      <AuthProvider>
+        <ChatProvider>
+          <ScrollToTop />
+          <Routes>
+            {/* Tour Packages Flow (Stages 1–3) */}
+            <Route path="/" element={<HomePage />} />
+            <Route path="/packages" element={<PackagesPage />} />
+            <Route path="/package/:slug" element={<PackageDetailPage />} />
 
-        {/* Stage 2: Search Results Page */}
-        <Route path="/packages" element={<PackagesPage />} />
-        
-        {/* Package Detail View carrying all search params forward */}
-        <Route path="/package/:slug" element={<PackageDetailPage />} />
+            {/* Private Outstation Cab Booking Flow */}
+            <Route path="/cabs" element={<CabBookingPage />} />
+            <Route path="/cabs/review" element={<CabReviewPage />} />
+            <Route path="/login" element={<AuthPage />} />
+            <Route path="/my-bookings" element={<MyBookingsPage />} />
+            <Route path="/my-bookings/:id" element={<BookingDetailPage />} />
+            <Route path="/admin/cabs" element={<AdminCabsPage />} />
 
-        {/* Fallback to Home */}
-        <Route path="*" element={<HomePage />} />
-      </Routes>
+            {/* Fallback to Home */}
+            <Route path="*" element={<HomePage />} />
+          </Routes>
+
+          {/* Bottom-right AI chatbot available on all pages */}
+          <FloatingChatbot />
+        </ChatProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 };
