@@ -65,7 +65,12 @@ function attachAiMiddleware(middlewares, apiKey) {
       return;
     }
 
-    if (urlPath.startsWith('/api/auth') || urlPath.startsWith('/api/cabs') || urlPath.startsWith('/api/admin')) {
+    if (
+      urlPath.startsWith('/api/auth') ||
+      urlPath.startsWith('/api/cabs') ||
+      urlPath.startsWith('/api/admin') ||
+      urlPath.startsWith('/api/packages')
+    ) {
       try {
         const body = req.method === 'GET' || req.method === 'HEAD' ? {} : await readRequestBody(req);
         const result = await handleCabAndAuthRoute({
@@ -103,6 +108,11 @@ function aadiYatraAiPlugin(apiKey) {
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  for (const [key, val] of Object.entries(env)) {
+    if (!process.env[key] && val !== undefined) {
+      process.env[key] = val;
+    }
+  }
   const apiKey = env.GROQ_API_KEY || process.env.GROQ_API_KEY || '';
 
   return {

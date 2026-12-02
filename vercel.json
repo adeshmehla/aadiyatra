@@ -5,6 +5,7 @@
     { "source": "/api/auth/(.*)", "destination": "/api/cabs-api" },
     { "source": "/api/cabs/(.*)", "destination": "/api/cabs-api" },
     { "source": "/api/cabs", "destination": "/api/cabs-api" },
+    { "source": "/api/packages/(.*)", "destination": "/api/cabs-api" },
     { "source": "/api/admin/(.*)", "destination": "/api/cabs-api" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]

@@ -102,7 +102,12 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  if (urlPath.startsWith('/api/auth') || urlPath.startsWith('/api/cabs') || urlPath.startsWith('/api/admin')) {
+  if (
+    urlPath.startsWith('/api/auth') ||
+    urlPath.startsWith('/api/cabs') ||
+    urlPath.startsWith('/api/admin') ||
+    urlPath.startsWith('/api/packages')
+  ) {
     try {
       const body = req.method === 'GET' || req.method === 'HEAD' ? {} : await readJsonBody(req);
       const result = await handleCabAndAuthRoute({

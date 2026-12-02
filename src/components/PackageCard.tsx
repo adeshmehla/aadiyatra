@@ -84,7 +84,7 @@ export const PackageCard: React.FC<PackageCardProps> = ({
         <div className="mt-3 pt-1 flex flex-wrap items-baseline gap-1.5 text-sm">
           {priceData.perPerson ? (
             <>
-              <span className="font-normal text-text-2">From</span>
+              <span className="font-normal text-text-2">From minimum price</span>
               <span className="font-semibold text-text text-lg tabular-nums">
                 ₹{priceData.perPerson.toLocaleString('en-IN')}
               </span>

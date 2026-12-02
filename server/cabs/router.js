@@ -1,5 +1,5 @@
 /**
- * Shared HTTP Router for Auth, Private Outstation Cab Booking, and Admin Operations
+ * Shared HTTP Router for Auth, Private Outstation Cab Booking, Package Inquiries, and Admin Operations
  * Reused across Node server.js, Vite dev/preview middleware, and Vercel serverless api/cabs-api.js.
  */
 
@@ -15,17 +15,20 @@ import {
   BOOKING_STATUSES,
   adminUpdateBooking,
   createCabBooking,
+  createPackageInquiry,
   extractBearerToken,
   getAdminBookings,
   getBookingByIdForActor,
   getCabOpsConfig,
   getCustomerBookings,
+  getSystemHealthStatus,
   handleCustomerBookingAction,
   loginUser,
   registerUser,
   updateCabOpsConfig,
   verifySessionToken,
 } from './store.js';
+import { getAdminAlertEmail, sendEmail } from '../notifications/emailService.js';
 
 export function sendJson(res, statusCode, payload, extraHeaders = {}) {
   res.statusCode = statusCode;
@@ -42,11 +45,11 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
   const query = new URLSearchParams(rawQuery);
 
   const token = extractBearerToken({ headers });
-  const currentUser = token ? verifySessionToken(token) : null;
+  const currentUser = token ? await verifySessionToken(token) : null;
 
   // ── 1. PUBLIC CAB CONFIG & SERVER FARE ESTIMATION ───────────────────────────
   if (urlPath === '/api/cabs/config' && method === 'GET') {
-    const opsConfig = getCabOpsConfig();
+    const opsConfig = await getCabOpsConfig();
     return {
       status: 200,
       payload: {
@@ -79,7 +82,7 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
   }
 
   if (urlPath === '/api/cabs/estimate' && method === 'POST') {
-    const opsConfig = getCabOpsConfig();
+    const opsConfig = await getCabOpsConfig();
     const estimate = calculateServerCabEstimate({
       journeyType: body.journeyType,
       pickup: body.pickup,
@@ -103,15 +106,13 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
       };
     }
 
-    // Strip internalCosting before returning public estimate
     const { internalCosting: _omit, ...publicEstimate } = estimate;
     return { status: 200, payload: publicEstimate };
   }
 
   if (urlPath === '/api/cabs/estimates-all' && method === 'POST') {
-    const opsConfig = getCabOpsConfig();
+    const opsConfig = await getCabOpsConfig();
 
-    // Validate route + date first using a single check (with 1 adult so we get route/date errors cleanly)
     const baseCheck = calculateServerCabEstimate({
       journeyType: body.journeyType,
       pickup: body.pickup,
@@ -171,9 +172,16 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
     };
   }
 
-  // ── 2. AUTHENTICATION ENDPOINTS ─────────────────────────────────────────────
+  // ── 2. TOUR PACKAGE INQUIRIES (CALLBACK + GMAIL ALERT) ──────────────────────
+  if (urlPath === '/api/packages/inquiries' && method === 'POST') {
+    const res = await createPackageInquiry(body || {});
+    if (!res.ok) return { status: res.status, payload: { error: res.error } };
+    return { status: 201, payload: { inquiry: res.inquiry, emailResult: res.emailResult } };
+  }
+
+  // ── 3. AUTHENTICATION ENDPOINTS ─────────────────────────────────────────────
   if (urlPath === '/api/auth/register' && method === 'POST') {
-    const res = registerUser(body || {});
+    const res = await registerUser(body || {});
     if (!res.ok) return { status: res.status, payload: { error: res.error } };
     return {
       status: 201,
@@ -185,7 +193,7 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
   }
 
   if (urlPath === '/api/auth/login' && method === 'POST') {
-    const res = loginUser(body || {});
+    const res = await loginUser(body || {});
     if (!res.ok) return { status: res.status, payload: { error: res.error } };
     return {
       status: 200,
@@ -211,21 +219,24 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
     return { status: 200, payload: { user: currentUser } };
   }
 
-  // ── 3. CUSTOMER CAB BOOKINGS (AUTHENTICATED) ────────────────────────────────
+  // ── 4. CUSTOMER CAB BOOKINGS (AUTHENTICATED) ────────────────────────────────
   if (urlPath === '/api/cabs/bookings' && method === 'POST') {
     if (!currentUser) {
       return { status: 401, payload: { error: 'Please log in to submit a booking request.' } };
     }
-    const res = createCabBooking({ user: currentUser, body: body || {} });
+    const res = await createCabBooking({ user: currentUser, body: body || {} });
     if (!res.ok) return { status: res.status, payload: { error: res.error } };
-    return { status: res.duplicate ? 200 : 201, payload: { booking: res.booking, duplicate: Boolean(res.duplicate) } };
+    return {
+      status: res.duplicate ? 200 : 201,
+      payload: { booking: res.booking, duplicate: Boolean(res.duplicate) },
+    };
   }
 
   if (urlPath === '/api/cabs/bookings' && method === 'GET') {
     if (!currentUser) {
       return { status: 401, payload: { error: 'Please log in to view your bookings.' } };
     }
-    const bookings = getCustomerBookings(currentUser.id);
+    const bookings = await getCustomerBookings(currentUser.id);
     return { status: 200, payload: { bookings } };
   }
 
@@ -234,7 +245,7 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
     if (!currentUser) {
       return { status: 401, payload: { error: 'Authentication required.' } };
     }
-    const res = handleCustomerBookingAction(bookingActionMatch[1], currentUser, body || {});
+    const res = await handleCustomerBookingAction(bookingActionMatch[1], currentUser, body || {});
     if (!res.ok) return { status: res.status, payload: { error: res.error } };
     return { status: 200, payload: { booking: res.booking } };
   }
@@ -244,19 +255,34 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
     if (!currentUser) {
       return { status: 401, payload: { error: 'Please log in to inspect booking details.' } };
     }
-    const res = getBookingByIdForActor(singleBookingMatch[1], currentUser);
+    const res = await getBookingByIdForActor(singleBookingMatch[1], currentUser);
     if (!res.ok) return { status: res.status, payload: { error: res.error } };
     return { status: 200, payload: { booking: res.booking, notifications: res.notifications } };
   }
 
-  // ── 4. ADMIN & OPERATIONS CONSOLE (PROTECTED) ───────────────────────────────
+  // ── 5. ADMIN & OPERATIONS CONSOLE (PROTECTED) ───────────────────────────────
   if (urlPath.startsWith('/api/admin/cabs')) {
     if (!currentUser || currentUser.role !== 'admin') {
       return { status: 403, payload: { error: 'Operations staff access required.' } };
     }
 
+    if (urlPath === '/api/admin/cabs/status' && method === 'GET') {
+      const health = await getSystemHealthStatus();
+      return { status: 200, payload: health };
+    }
+
+    if (urlPath === '/api/admin/cabs/test-email' && method === 'POST') {
+      const recipient = getAdminAlertEmail();
+      const result = await sendEmail({
+        to: recipient,
+        subject: 'AadiYatra Gmail SMTP Test Alert',
+        html: '<p>Your free Gmail SMTP integration for AadiYatra booking alerts is working cleanly.</p>',
+      });
+      return { status: result.sent ? 200 : 400, payload: result };
+    }
+
     if (urlPath === '/api/admin/cabs/bookings' && method === 'GET') {
-      const data = getAdminBookings({
+      const data = await getAdminBookings({
         status: query.get('status') || 'ALL',
         search: query.get('search') || '',
       });
@@ -264,18 +290,18 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
     }
 
     if (urlPath === '/api/admin/cabs/config' && method === 'GET') {
-      return { status: 200, payload: { config: getCabOpsConfig() } };
+      return { status: 200, payload: { config: await getCabOpsConfig() } };
     }
 
     if (urlPath === '/api/admin/cabs/config' && method === 'PATCH') {
-      const res = updateCabOpsConfig(body || {});
+      const res = await updateCabOpsConfig(body || {});
       if (!res.ok) return { status: res.status, payload: { error: res.error } };
       return { status: 200, payload: { config: res.config } };
     }
 
     const adminPatchMatch = urlPath.match(/^\/api\/admin\/cabs\/bookings\/([^/]+)$/);
     if (adminPatchMatch && method === 'PATCH') {
-      const res = adminUpdateBooking(adminPatchMatch[1], currentUser, body || {});
+      const res = await adminUpdateBooking(adminPatchMatch[1], currentUser, body || {});
       if (!res.ok) return { status: res.status, payload: { error: res.error } };
       return { status: 200, payload: { booking: res.booking } };
     }

@@ -62,6 +62,14 @@ export const AdminCabsPage: React.FC = () => {
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [systemStatus, setSystemStatus] = useState<{
+    storageMode: string;
+    supabaseConnected: boolean;
+    supabaseError?: string | null;
+    gmailConfigured: boolean;
+    adminAlertEmail?: string | null;
+  } | null>(null);
+  const [testingEmail, setTestingEmail] = useState(false);
 
   useEffect(() => {
     document.title = 'Cab Operations Console | AadiYatra';
@@ -75,9 +83,10 @@ export const AdminCabsPage: React.FC = () => {
       if (statusFilter !== 'ALL') qs.set('status', statusFilter);
       if (searchQuery.trim()) qs.set('search', searchQuery.trim());
 
-      const [bkRes, cfgRes] = await Promise.all([
+      const [bkRes, cfgRes, statusRes] = await Promise.all([
         fetch(`/api/admin/cabs/bookings?${qs.toString()}`, { headers: authHeaders() }),
         fetch('/api/admin/cabs/config', { headers: authHeaders() }),
+        fetch('/api/admin/cabs/status', { headers: authHeaders() }),
       ]);
 
       if (bkRes.ok) {
@@ -94,10 +103,36 @@ export const AdminCabsPage: React.FC = () => {
           setMinAdvanceHours(cfg.config.minAdvanceHours);
         }
       }
+      if (statusRes.ok) {
+        const st = await statusRes.json();
+        setSystemStatus(st);
+      }
     } finally {
       setLoading(false);
     }
   }, [user, statusFilter, searchQuery, authHeaders, selectedId]);
+
+  const handleSendTestEmail = async () => {
+    setSaveError(null);
+    setSaveMessage(null);
+    setTestingEmail(true);
+    try {
+      const res = await fetch('/api/admin/cabs/test-email', {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSaveError(data.error || data.reason || 'Test email failed.');
+      } else {
+        setSaveMessage(`Test email sent via Gmail SMTP to ${data.recipient}!`);
+      }
+    } catch {
+      setSaveError('Network error sending test email.');
+    } finally {
+      setTestingEmail(false);
+    }
+  };
 
   useEffect(() => {
     loadAdminData();
@@ -281,6 +316,50 @@ export const AdminCabsPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {/* Live Supabase Postgres & Gmail SMTP Integration Status Banner */}
+          {systemStatus && (
+            <div className="rounded-card border border-line bg-white p-4 flex flex-wrap items-center justify-between gap-4 shadow-sh-1">
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <span
+                  className={`px-3 py-1.5 rounded-pill font-semibold border ${
+                    systemStatus.supabaseConnected
+                      ? 'bg-accent-soft text-accent border-accent/25'
+                      : 'bg-notice-bg text-text border-notice-line'
+                  }`}
+                >
+                  Database:{' '}
+                  {systemStatus.supabaseConnected
+                    ? 'Supabase Postgres Connected'
+                    : systemStatus.supabaseError
+                    ? `Supabase Error (${systemStatus.supabaseError})`
+                    : 'Local JSON Fallback (Add SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY in .env)'}
+                </span>
+
+                <span
+                  className={`px-3 py-1.5 rounded-pill font-semibold border ${
+                    systemStatus.gmailConfigured
+                      ? 'bg-accent-soft text-accent border-accent/25'
+                      : 'bg-notice-bg text-text border-notice-line'
+                  }`}
+                >
+                  Email Alerts:{' '}
+                  {systemStatus.gmailConfigured
+                    ? `Gmail SMTP Ready (${systemStatus.adminAlertEmail})`
+                    : 'Not Configured (Add GMAIL_USER & GMAIL_APP_PASSWORD in .env)'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                disabled={testingEmail}
+                onClick={handleSendTestEmail}
+                className="min-h-[38px] px-4 rounded-btn border border-line hover:border-text bg-surface text-xs font-semibold text-text cursor-pointer disabled:opacity-50"
+              >
+                {testingEmail ? 'Sending...' : 'Send Test Gmail Alert'}
+              </button>
+            </div>
+          )}
 
           {/* Search & Status Filters */}
           <div className="rounded-card border border-line bg-white p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">

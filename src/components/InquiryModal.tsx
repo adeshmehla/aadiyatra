@@ -30,13 +30,49 @@ export const InquiryModal: React.FC<InquiryModalProps> = ({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [specialRequests, setSpecialRequests] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (submitting) return;
+    setSubmitError(null);
+    setSubmitting(true);
+
+    try {
+      const res = await fetch('/api/packages/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          packageName,
+          durationText,
+          pickupCity,
+          travelDate,
+          travellersSummary,
+          pricePerPerson,
+          totalPartyPrice,
+          selectedSummary,
+          name,
+          phone,
+          email,
+          specialRequests,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSubmitError(data.error || 'Could not submit inquiry right now.');
+        setSubmitting(false);
+        return;
+      }
+      setSubmitted(true);
+    } catch {
+      setSubmitError('Network error submitting inquiry. Please try WhatsApp below.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const whatsappMessage = `Hi ${SITE_CONFIG.brandName}, I'm interested in booking the "${packageName}" (${durationText}).\n\n• Pickup: ${pickupCity}\n• Date: ${travelDate || 'Flexible'}\n• Travellers: ${travellersSummary}\n• Estimated Price: ₹${pricePerPerson.toLocaleString('en-IN')} / person (₹${totalPartyPrice.toLocaleString('en-IN')} total)\n• Customisations: ${selectedSummary}\n\nMy Details:\n• Name: ${name || 'Traveller'}\n• Phone: ${phone || 'Available'}\n\nPlease share the formal quote and booking steps.`;
@@ -134,12 +170,18 @@ export const InquiryModal: React.FC<InquiryModalProps> = ({
             </div>
 
             {/* Submit & WhatsApp */}
+            {submitError && (
+              <p role="alert" className="p-3 rounded-input bg-notice-bg border border-notice-line text-sm text-danger font-medium">
+                {submitError}
+              </p>
+            )}
             <div className="pt-2 space-y-2">
               <button
                 type="submit"
-                className="w-full min-h-[52px] h-[52px] rounded-btn bg-accent text-white text-base font-semibold hover:bg-accent-hover transition-colors shadow-sh-1 cursor-pointer flex items-center justify-center"
+                disabled={submitting}
+                className="w-full min-h-[52px] h-[52px] rounded-btn bg-accent text-white text-base font-semibold hover:bg-accent-hover transition-colors shadow-sh-1 cursor-pointer flex items-center justify-center disabled:opacity-60"
               >
-                Send Booking Request
+                {submitting ? 'Saving & Sending...' : 'Send Booking Request'}
               </button>
 
               <a
