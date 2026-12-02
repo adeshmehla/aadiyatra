@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search,
@@ -61,7 +61,12 @@ export const AdminCabsPage: React.FC = () => {
 
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const selectedIdRef = useRef<string | null>(selectedId);
+  selectedIdRef.current = selectedId;
+  const prevEditorIdRef = useRef<string | null>(null);
+
   const [systemStatus, setSystemStatus] = useState<{
     storageMode: string;
     supabaseConnected: boolean;
@@ -78,24 +83,38 @@ export const AdminCabsPage: React.FC = () => {
   const loadAdminData = useCallback(async () => {
     if (!user || user.role !== 'admin') return;
     setLoading(true);
+    setLoadError(null);
     try {
       const qs = new URLSearchParams();
       if (statusFilter !== 'ALL') qs.set('status', statusFilter);
       if (searchQuery.trim()) qs.set('search', searchQuery.trim());
 
       const [bkRes, cfgRes, statusRes] = await Promise.all([
-        fetch(`/api/admin/cabs/bookings?${qs.toString()}`, { headers: authHeaders() }),
-        fetch('/api/admin/cabs/config', { headers: authHeaders() }),
-        fetch('/api/admin/cabs/status', { headers: authHeaders() }),
+        fetch(`/api/admin/cabs/bookings?${qs.toString()}`, {
+          headers: authHeaders(),
+          cache: 'no-store',
+        }),
+        fetch('/api/admin/cabs/config', {
+          headers: authHeaders(),
+          cache: 'no-store',
+        }),
+        fetch('/api/admin/cabs/status', {
+          headers: authHeaders(),
+          cache: 'no-store',
+        }),
       ]);
 
       if (bkRes.ok) {
         const data = await bkRes.json();
-        setBookings(data.bookings || []);
+        const list = data.bookings || [];
+        setBookings(list);
         setNotifications(data.notifications || []);
-        if (!selectedId && data.bookings?.length > 0) {
-          setSelectedId(data.bookings[0].id);
+        if (!selectedIdRef.current && list.length > 0) {
+          setSelectedId(list[0].id);
         }
+      } else {
+        const errData = await bkRes.json().catch(() => ({}));
+        setLoadError(errData.error || `Failed to load bookings (HTTP ${bkRes.status}).`);
       }
       if (cfgRes.ok) {
         const cfg = await cfgRes.json();
@@ -107,10 +126,12 @@ export const AdminCabsPage: React.FC = () => {
         const st = await statusRes.json();
         setSystemStatus(st);
       }
+    } catch {
+      setLoadError('Network error loading operations data.');
     } finally {
       setLoading(false);
     }
-  }, [user, statusFilter, searchQuery, authHeaders, selectedId]);
+  }, [user, statusFilter, searchQuery, authHeaders]);
 
   const handleSendTestEmail = async () => {
     setSaveError(null);
@@ -159,8 +180,11 @@ export const AdminCabsPage: React.FC = () => {
     setCustomerNote('');
     setQuoteReason('');
     setCancellationReason(activeBooking.cancellationReason || '');
-    setSaveError(null);
-    setSaveMessage(null);
+    if (prevEditorIdRef.current !== activeBooking.id) {
+      setSaveError(null);
+      setSaveMessage(null);
+      prevEditorIdRef.current = activeBooking.id;
+    }
   }, [activeBooking]);
 
   const computedMargin =
@@ -358,6 +382,33 @@ export const AdminCabsPage: React.FC = () => {
               >
                 {testingEmail ? 'Sending...' : 'Send Test Gmail Alert'}
               </button>
+            </div>
+          )}
+
+          {loadError && (
+            <div role="alert" className="p-4 rounded-card bg-notice-bg border border-notice-line flex items-start gap-3 text-sm text-danger">
+              <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
+              <div>
+                <strong className="font-semibold block">Database Error</strong>
+                <span>{loadError}</span>
+              </div>
+            </div>
+          )}
+
+          {systemStatus && !systemStatus.supabaseConnected && (
+            <div className="p-4 rounded-card bg-notice-bg border border-notice-line text-sm text-text space-y-1">
+              <strong className="font-semibold block text-danger">
+                Action Required for Persistent Live Data:
+              </strong>
+              {!systemStatus.supabaseError ? (
+                <p>
+                  Running on temporary local/lambda <code>/tmp</code> storage. On Vercel, each serverless container has a separate <code>/tmp</code> folder so bookings appear to fluctuate. Add <code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>, <code>GMAIL_USER</code>, and <code>GMAIL_APP_PASSWORD</code> in Vercel Project Settings → Environment Variables and redeploy.
+                </p>
+              ) : (
+                <p>
+                  Supabase connected cleanly, but Postgres returned: <strong>{systemStatus.supabaseError}</strong>. Run the SQL <code>GRANT</code> block from <code>supabase/schema.sql</code> in Supabase SQL Editor.
+                </p>
+              )}
             </div>
           )}
 

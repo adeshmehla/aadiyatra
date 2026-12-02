@@ -43,7 +43,7 @@ export const BookingDetailPage: React.FC = () => {
     if (!id || !user) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/cabs/bookings/${id}`, { headers: authHeaders() });
+      const res = await fetch(`/api/cabs/bookings/${id}`, { headers: authHeaders(), cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not load booking details.');

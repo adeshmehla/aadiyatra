@@ -33,6 +33,8 @@ import { getAdminAlertEmail, sendEmail } from '../notifications/emailService.js'
 export function sendJson(res, statusCode, payload, extraHeaders = {}) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
   for (const [k, v] of Object.entries(extraHeaders)) {
     res.setHeader(k, v);
   }

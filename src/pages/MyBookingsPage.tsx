@@ -29,7 +29,7 @@ export const MyBookingsPage: React.FC = () => {
     if (!user) return;
     let active = true;
     setLoading(true);
-    fetch('/api/cabs/bookings', { headers: authHeaders() })
+    fetch('/api/cabs/bookings', { headers: authHeaders(), cache: 'no-store' })
       .then(async res => {
         const data = await res.json();
         if (!active) return;

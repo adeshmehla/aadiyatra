@@ -837,11 +837,14 @@ export async function createCabBooking({ user, body }) {
 export async function getCustomerBookings(userId) {
   if (isSupabaseEnabled()) {
     const supabase = getSupabaseClient();
-    const { data: rows } = await supabase
+    const { data: rows, error } = await supabase
       .from('aadi_cab_bookings')
       .select('*')
       .eq('customer_id', userId)
       .order('created_at', { ascending: false });
+    if (error) {
+      throw new Error(`Supabase error loading bookings: ${error.message}`);
+    }
     return (rows || []).map(r => sanitizeBookingForCustomer(mapBookingFromRow(r)));
   }
   const db = readJsonDb();
@@ -1092,7 +1095,7 @@ export async function getAdminBookings({ status, search }) {
       bQuery = bQuery.eq('status', status);
     }
 
-    const [{ data: bRows }, { data: nRows }] = await Promise.all([
+    const [{ data: bRows, error: bErr }, { data: nRows, error: nErr }] = await Promise.all([
       bQuery,
       supabase
         .from('aadi_notifications')
@@ -1100,6 +1103,13 @@ export async function getAdminBookings({ status, search }) {
         .order('created_at', { ascending: false })
         .limit(40),
     ]);
+
+    if (bErr) {
+      throw new Error(`Supabase error loading admin bookings: ${bErr.message}`);
+    }
+    if (nErr) {
+      console.warn('[Supabase notifications warning]:', nErr.message);
+    }
 
     list = (bRows || []).map(mapBookingFromRow);
     if (search && search.trim()) {
