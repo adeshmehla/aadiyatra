@@ -2,5 +2,6 @@
 .env
 .env.local
 .env.*.local
+supabase/.env
 .DS_Store
 server/db/data.json

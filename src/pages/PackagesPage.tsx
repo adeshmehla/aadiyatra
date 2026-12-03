@@ -9,6 +9,7 @@ import { SearchSheet } from '../components/SearchSheet';
 import { FilterModal, FilterState } from '../components/FilterModal';
 import { Footer } from '../components/Footer';
 import { trackWhatsAppClick } from '../utils/tracking';
+import { CustomSelect } from '../components/ui/CustomSelect';
 
 type SortOption = 'recommended' | 'price-asc' | 'price-desc' | 'duration-asc' | 'duration-desc';
 
@@ -551,23 +552,21 @@ export const PackagesPage: React.FC = () => {
           {/* Filters & Sort Controls */}
           <div className="flex items-center gap-3">
             {/* Sort Select */}
-            <div className="relative">
-              <select
-                value={sortParam}
-                onChange={e => updateUrlParams({ sort: e.target.value })}
-                className="appearance-none pl-3.5 pr-8 min-h-[44px] h-[44px] rounded-btn border border-line text-sm font-semibold text-text bg-white hover:border-text cursor-pointer focus-visible:ring-2 focus-visible:ring-text"
-                aria-label="Sort packages"
-              >
-                <option value="recommended">Recommended</option>
-                <option value="price-asc">Price: low to high</option>
-                <option value="price-desc">Price: high to low</option>
-                <option value="duration-asc">Shortest duration</option>
-                <option value="duration-desc">Longest duration</option>
-              </select>
-              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-text-2 text-xs">
-                ▼
-              </span>
-            </div>
+            <CustomSelect
+              ariaLabel="Sort packages"
+              value={sortParam}
+              onChange={val => updateUrlParams({ sort: val })}
+              variant="pill"
+              menuAlign="right"
+              className="min-w-[180px]"
+              options={[
+                { value: 'recommended', label: 'Sort: Recommended' },
+                { value: 'price-asc', label: 'Price: low to high' },
+                { value: 'price-desc', label: 'Price: high to low' },
+                { value: 'duration-asc', label: 'Shortest duration' },
+                { value: 'duration-desc', label: 'Longest duration' },
+              ]}
+            />
 
             {/* Filters Button with Badge */}
             <button

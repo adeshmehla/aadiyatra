@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { RegionId, getOrderedDepartures } from '../data/destinations';
 import { LocationCards } from './LocationCards';
+import { CustomSelect } from './ui/CustomSelect';
 
 interface SearchSheetProps {
   isOpen: boolean;
@@ -134,16 +135,17 @@ export const SearchSheet: React.FC<SearchSheetProps> = ({
           {/* Departure & Date */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-1.5">Departing from</label>
-              <select
+              <label htmlFor="sheet-depart" className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-1.5">Departing from</label>
+              <CustomSelect
+                id="sheet-depart"
                 value={form.from}
-                onChange={e => setForm(prev => ({ ...prev, from: e.target.value }))}
-                className="w-full border border-line rounded-input p-3 text-base text-text bg-white"
-              >
-                {departureOptions.map(dep => (
-                  <option key={dep.id} value={dep.id}>{dep.label}</option>
-                ))}
-              </select>
+                onChange={val => setForm(prev => ({ ...prev, from: val }))}
+                options={departureOptions.map(dep => ({
+                  value: dep.id,
+                  label: dep.label,
+                  description: dep.helperText,
+                }))}
+              />
             </div>
 
             <div>

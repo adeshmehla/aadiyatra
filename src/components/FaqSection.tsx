@@ -5,6 +5,7 @@ import { QUICK_CUSTOMER_QUESTIONS, INTENT_LABELS } from '../features/chat/consta
 import { useTravelChat } from '../features/chat/ChatContext';
 import { FormattedReply } from '../features/chat/FormattedReply';
 import { SITE_CONFIG, getWhatsAppLink } from '../config/site';
+import { CustomSelect } from './ui/CustomSelect';
 
 export const FaqSection: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<FaqCategory>('all');
@@ -97,18 +98,19 @@ export const FaqSection: React.FC = () => {
               <label htmlFor="faq-ai-model" className="text-xs font-medium text-text-2">
                 Model
               </label>
-              <select
+              <CustomSelect
                 id="faq-ai-model"
                 value={selectedModel}
-                onChange={e => setSelectedModel(e.target.value)}
-                className="min-h-[44px] px-3 rounded-input border border-line bg-white text-sm font-medium text-text cursor-pointer"
-              >
-                {models.map(m => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedModel}
+                variant="compact"
+                menuAlign="right"
+                className="min-w-[180px]"
+                options={models.map(m => ({
+                  value: m.id,
+                  label: m.label,
+                  badge: m.badge,
+                }))}
+              />
             </div>
           </div>
 

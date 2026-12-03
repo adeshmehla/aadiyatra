@@ -13,6 +13,7 @@ import { Footer } from '../components/Footer';
 import { BookingStatusBadge } from '../components/cabs/BookingStatusTimeline';
 import { useAuth } from '../context/AuthContext';
 import { AdminBookingRecord, BookingStatus } from '../features/cabs/types';
+import { CustomSelect } from '../components/ui/CustomSelect';
 
 const ALL_STATUSES: BookingStatus[] = [
   'Request Received',
@@ -620,37 +621,27 @@ export const AdminCabsPage: React.FC = () => {
                   {/* Lifecycle Status + Payment Status */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-text mb-1">
+                      <label htmlFor="ops-booking-status" className="block text-xs font-semibold text-text mb-1">
                         Booking Status
                       </label>
-                      <select
+                      <CustomSelect
+                        id="ops-booking-status"
                         value={nextStatus}
-                        onChange={e => setNextStatus(e.target.value as BookingStatus)}
-                        className="w-full min-h-[44px] px-3 rounded-input border border-line bg-white text-sm"
-                      >
-                        {ALL_STATUSES.map(st => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={val => setNextStatus(val as BookingStatus)}
+                        options={ALL_STATUSES.map(st => ({ value: st, label: st }))}
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-text mb-1">
+                      <label htmlFor="ops-payment-status" className="block text-xs font-semibold text-text mb-1">
                         Payment Status
                       </label>
-                      <select
+                      <CustomSelect
+                        id="ops-payment-status"
                         value={paymentStatus}
-                        onChange={e => setPaymentStatus(e.target.value)}
-                        className="w-full min-h-[44px] px-3 rounded-input border border-line bg-white text-sm"
-                      >
-                        {PAYMENT_STATUSES.map(ps => (
-                          <option key={ps} value={ps}>
-                            {ps}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setPaymentStatus}
+                        options={PAYMENT_STATUSES.map(ps => ({ value: ps, label: ps }))}
+                      />
                     </div>
                   </div>
 

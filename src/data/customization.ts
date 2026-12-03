@@ -11,29 +11,38 @@ export interface VehicleOption {
   description: string;
   priceDiffTotal: number; // Flat difference for the vehicle across the whole trip
   image: string;
+  slides: { src: string; modelLabel: string }[];
   isPopular?: boolean;
 }
 
 export const VEHICLE_OPTIONS: VehicleOption[] = [
   {
     id: 'sedan',
-    name: 'Sedan (Swift Dzire / Toyota Etios)',
+    name: 'Sedan (Dzire / Aura / Ciaz)',
     category: 'Sedan',
     capacityText: 'Up to 4 Passengers',
     luggageText: '2 Medium Bags (Boot space)',
     description: 'Fuel-efficient, comfortable for couples or small families with agile hill navigation.',
     priceDiffTotal: 0, // Baseline included in price
-    image: '/images/hero-image.jpg',
+    image: '/images/suzukuDzire.jpg',
+    slides: [
+      { src: '/images/suzukuDzire.jpg', modelLabel: 'Maruti Dzire' },
+      { src: '/images/HyundaiAURA_Colors.jpeg', modelLabel: 'Hyundai Aura' },
+      { src: '/images/CiazSuzuki.jpeg', modelLabel: 'Suzuki Ciaz' },
+    ],
   },
   {
     id: 'suv',
-    name: 'Spacious SUV (Ertiga / Kia Carens)',
-    category: 'SUV',
+    name: 'Spacious MUV / SUV (Ertiga / Carens)',
+    category: 'MUV / SUV',
     capacityText: 'Up to 6 Passengers',
     luggageText: '3 Bags + Roof Carrier',
     description: 'Extra legroom, elevated road clearance, and plenty of space for families with kids.',
     priceDiffTotal: 3800,
-    image: '/images/hero-image.jpg',
+    image: '/images/SuzukiErtigadieselvariant.jpeg',
+    slides: [
+      { src: '/images/SuzukiErtigadieselvariant.jpeg', modelLabel: 'Maruti Ertiga MUV' },
+    ],
     isPopular: true,
   },
   {
@@ -44,17 +53,24 @@ export const VEHICLE_OPTIONS: VehicleOption[] = [
     luggageText: '4 Large Bags + Carrier',
     description: 'The undisputed gold standard of Himalayan mountain touring. Superior suspension, rear climate control, and captain recliner seats.',
     priceDiffTotal: 8400,
-    image: '/images/hero-image.jpg',
+    image: '/images/innovanew.jpeg',
+    slides: [
+      { src: '/images/innovanew.jpeg', modelLabel: 'Toyota Innova' },
+    ],
   },
   {
     id: 'tempo',
-    name: 'Luxury Hill Cruiser (12-Seater Tempo Traveller)',
-    category: 'Minibus',
+    name: 'Luxury Hill Cruiser (Tempo Traveller / Urbania)',
+    category: 'Minibus / Tempo',
     capacityText: 'Up to 12 Passengers',
     luggageText: '10+ Bags Dedicated Space',
     description: 'Dedicated high-roof tempo traveller with pushback luxury seats, panoramic windows, and individual AC vents.',
     priceDiffTotal: 14500,
-    image: '/images/hero-image.jpg',
+    image: '/images/ForceTempoTraveller.jpeg',
+    slides: [
+      { src: '/images/ForceTempoTraveller.jpeg', modelLabel: 'Force Tempo Traveller' },
+      { src: '/images/UrbaniaTempoTraveller.jpeg', modelLabel: 'Force Urbania' },
+    ],
   },
 ];
 

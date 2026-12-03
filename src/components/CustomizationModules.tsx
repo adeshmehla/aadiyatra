@@ -1,5 +1,7 @@
 import React from 'react';
 import { VEHICLE_OPTIONS, MEAL_PLANS, AVAILABLE_ADDONS, VehicleOption, MealPlanOption, AddonOption } from '../data/customization';
+import { AutoVehicleSlider } from './cabs/AutoVehicleSlider';
+import { CustomSelect } from './ui/CustomSelect';
 
 interface CustomizationModulesProps {
   selectedVehicleId: string;
@@ -59,6 +61,12 @@ export const CustomizationModules: React.FC<CustomizationModulesProps> = ({
                 }`}
               >
                 <div>
+                  <AutoVehicleSlider
+                    slides={v.slides}
+                    altPrefix={v.name}
+                    className="w-full h-36 mb-3"
+                  />
+
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="text-xs font-bold text-accent uppercase tracking-wider">
                       {v.category}
@@ -126,37 +134,35 @@ export const CustomizationModules: React.FC<CustomizationModulesProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-5 rounded-card border border-line-soft bg-surface">
           <div>
-            <label className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-2">
+            <label htmlFor="pkg-pickup-select" className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-2">
               Pickup Location
             </label>
-            <select
+            <CustomSelect
+              id="pkg-pickup-select"
               value={pickupCity}
-              onChange={e => onChangePickup(e.target.value)}
-              className="w-full min-h-[48px] px-3.5 rounded-input border border-line bg-white text-base font-semibold text-text focus-visible:ring-2 focus-visible:ring-text cursor-pointer"
-            >
-              {availablePickups.map(p => (
-                <option key={p} value={p}>
-                  {p.charAt(0).toUpperCase() + p.slice(1)} (Airport / Railway Station / Home)
-                </option>
-              ))}
-            </select>
+              onChange={onChangePickup}
+              options={availablePickups.map(p => ({
+                value: p,
+                label: p.charAt(0).toUpperCase() + p.slice(1),
+                description: 'Airport / Railway Station / Doorstep',
+              }))}
+            />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-2">
+            <label htmlFor="pkg-drop-select" className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-2">
               Drop-off Location
             </label>
-            <select
+            <CustomSelect
+              id="pkg-drop-select"
               value={dropCity}
-              onChange={e => onChangeDrop(e.target.value)}
-              className="w-full min-h-[48px] px-3.5 rounded-input border border-line bg-white text-base font-semibold text-text focus-visible:ring-2 focus-visible:ring-text cursor-pointer"
-            >
-              {availablePickups.map(p => (
-                <option key={p} value={p}>
-                  {p.charAt(0).toUpperCase() + p.slice(1)} (Airport / Railway Station / Home)
-                </option>
-              ))}
-            </select>
+              onChange={onChangeDrop}
+              options={availablePickups.map(p => ({
+                value: p,
+                label: p.charAt(0).toUpperCase() + p.slice(1),
+                description: 'Airport / Railway Station / Doorstep',
+              }))}
+            />
           </div>
         </div>
       </section>

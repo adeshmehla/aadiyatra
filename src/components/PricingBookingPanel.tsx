@@ -39,7 +39,7 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
   hotelSummary,
   breakdown,
   selectedSummary,
-  onScrollToCustomise,
+  onScrollToCustomise: _onScrollToCustomise,
 }) => {
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [showBreakdownModal, setShowBreakdownModal] = useState(false);
@@ -151,37 +151,37 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
       </aside>
 
       {/* ── MOBILE STICKY BOTTOM BAR (< 1024px) ─────────────────────────────── */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-line-soft px-4 py-3 safe-pb shadow-sh-2">
-        <div className="container-page flex items-center justify-between gap-3">
-          <div>
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-line-soft px-3 sm:px-4 py-3 safe-pb shadow-sh-2">
+        <div className="container-page flex items-center justify-between gap-2">
+          <div className="min-w-0">
             <div className="flex items-baseline gap-1">
-              <span className="text-xl font-extrabold text-text tabular-nums">
+              <span className="text-lg sm:text-xl font-extrabold text-text tabular-nums">
                 ₹{perPersonPrice.toLocaleString('en-IN')}
               </span>
-              <span className="text-xs text-text-2 font-normal">/ person</span>
+              <span className="text-xs text-text-2 font-normal">/ pax</span>
             </div>
-            <p className="text-xs text-text-2 font-medium">
+            <p className="text-xs text-text-2 font-medium truncate">
               Total: <strong className="text-text tabular-nums">₹{partyTotalPrice.toLocaleString('en-IN')}</strong>
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={onScrollToCustomise}
-              className="px-3.5 min-h-[46px] h-[46px] rounded-btn border border-line text-xs font-bold text-text hover:bg-surface"
+              onClick={() => setIsInquiryOpen(true)}
+              className="px-3 sm:px-3.5 min-h-[44px] h-[44px] rounded-btn border border-text bg-white text-xs sm:text-sm font-semibold text-text hover:bg-surface cursor-pointer"
             >
-              Customise
+              Free Quote
             </button>
 
             <a
               href={`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 min-h-[46px] h-[46px] rounded-btn bg-accent text-white text-sm font-bold flex items-center gap-1.5 shadow-sm"
+              className="px-3.5 sm:px-4 min-h-[44px] h-[44px] rounded-btn bg-accent text-white text-xs sm:text-sm font-semibold flex items-center gap-1 shadow-sm"
             >
-              <span>Inquire</span>
-              <span className="text-xs">→</span>
+              <span>WhatsApp</span>
+              <span>→</span>
             </a>
           </div>
         </div>

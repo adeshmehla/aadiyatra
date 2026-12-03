@@ -1,5 +1,5 @@
 export type JourneyType = 'one-way' | 'round-trip';
-export type VehicleCategoryId = 'sedan' | 'suv' | 'premium-suv' | 'tempo';
+export type VehicleCategoryId = 'hatchback' | 'sedan' | 'suv' | 'premium-suv' | 'tempo';
 
 export type BookingStatus =
   | 'Request Received'
@@ -19,7 +19,10 @@ export interface PublicVehicleCategory {
   luggageCapacity: string;
   acInfo: string;
   suitableFor: string;
+  extraKmRate?: number;
+  highAltitudeReady?: boolean;
   image: string;
+  slides?: { src: string; modelLabel: string }[];
 }
 
 export interface CabHub {
@@ -79,6 +82,14 @@ export interface ServerCabEstimate {
   estimatedDurationText: string;
   defaultStops: string[];
   routeNote: string;
+  seasonalAdvisory?: string | null;
+  requiresHighClearance?: boolean;
+  kmPolicy?: {
+    includedKm: number | null;
+    minKmPerDay: number;
+    extraKmRate: number;
+    summary: string;
+  };
   coordinates?: { pickup: CabHub; destination: CabHub } | null;
   pricing: {
     totalFare: number;

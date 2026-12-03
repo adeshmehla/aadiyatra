@@ -1,6 +1,16 @@
-import React from 'react';
-import { ArrowUpDown, Calendar, Clock, Users, ShieldAlert, ArrowRight } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  ArrowUpDown,
+  Calendar,
+  Clock,
+  Users,
+  ShieldAlert,
+  ArrowRight,
+  ChevronDown,
+  MapPin,
+} from 'lucide-react';
 import { CabBookingDraft, getMinAllowedDateString } from '../../features/cabs/types';
+import { CustomSelect } from '../ui/CustomSelect';
 
 interface CabBookingFormProps {
   draft: CabBookingDraft;
@@ -10,15 +20,34 @@ interface CabBookingFormProps {
   onSeePrices: () => void;
 }
 
-const POPULAR_PICKUPS = ['Delhi', 'Chandigarh', 'Haridwar'];
-const POPULAR_DESTINATIONS = [
-  'Manali',
-  'Shimla',
-  'Dharamshala',
-  'Bir Billing',
-  'Kasol',
-  'Rishikesh',
-  'Mussoorie',
+interface LocationOption {
+  name: string;
+  region: string;
+  note?: string;
+}
+
+const PICKUP_LOCATIONS: LocationOption[] = [
+  { name: 'Delhi', region: 'Delhi NCR', note: 'City pickup (North India hub)' },
+  { name: 'Chandigarh', region: 'Chandigarh', note: 'Fastest Himachal gateway' },
+  { name: 'Haridwar', region: 'Uttarakhand', note: 'Garhwal & Do Dham gateway' },
+  { name: 'Manali', region: 'Himachal Pradesh', note: 'Return drop to plains' },
+  { name: 'Shimla', region: 'Himachal Pradesh', note: 'Return drop to plains' },
+  { name: 'Dharamshala', region: 'Himachal Pradesh', note: 'Return drop to plains' },
+  { name: 'Rishikesh', region: 'Uttarakhand', note: 'Return drop to plains' },
+  { name: 'Mussoorie', region: 'Uttarakhand', note: 'Return drop to plains' },
+];
+
+const DESTINATION_LOCATIONS: LocationOption[] = [
+  { name: 'Manali', region: 'Himachal Pradesh', note: 'Solang, Old Manali & Atal Tunnel' },
+  { name: 'Shimla', region: 'Himachal Pradesh', note: 'Kufri, Mashobra & Ridge' },
+  { name: 'Kasol', region: 'Himachal Pradesh', note: 'Parvati Valley & Manikaran' },
+  { name: 'Dharamshala', region: 'Himachal Pradesh', note: 'McLeod Ganj & Kangra' },
+  { name: 'Bir Billing', region: 'Himachal Pradesh', note: 'Paragliding & monasteries' },
+  { name: 'Spiti Valley', region: 'Himachal Pradesh', note: 'SUV/Tempo recommended (May–Oct)' },
+  { name: 'Mussoorie', region: 'Uttarakhand', note: 'Queen of Hills & Dhanaulti' },
+  { name: 'Rishikesh', region: 'Uttarakhand', note: 'Tapovan & riverside stays' },
+  { name: 'Haridwar', region: 'Uttarakhand', note: 'Har Ki Pauri' },
+  { name: 'Kedarnath & Badrinath', region: 'Uttarakhand', note: 'Sonprayag/Joshimath (May–Oct)' },
 ];
 
 const QUICK_ROUTES = [
@@ -31,6 +60,145 @@ const QUICK_ROUTES = [
   { p: 'Delhi', d: 'Mussoorie' },
 ];
 
+interface LocationDropdownProps {
+  id: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  options: LocationOption[];
+  isOpen: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  onSelect: (val: string) => void;
+  accentColor?: 'dark' | 'green';
+}
+
+const LocationDropdown: React.FC<LocationDropdownProps> = ({
+  id,
+  label,
+  placeholder,
+  value,
+  options,
+  isOpen,
+  onOpen,
+  onClose,
+  onSelect,
+}) => {
+  const [searchTerm, setSearchTerm] = useState(value);
+
+  useEffect(() => {
+    setSearchTerm(value);
+  }, [value]);
+
+  const trimmed = searchTerm.trim().toLowerCase();
+  const filtered = trimmed
+    ? options.filter(
+        o =>
+          o.name.toLowerCase().includes(trimmed) ||
+          o.region.toLowerCase().includes(trimmed)
+      )
+    : options;
+
+  const exactMatch = options.some(o => o.name.toLowerCase() === trimmed);
+
+  return (
+    <div className="relative">
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type="text"
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-autocomplete="list"
+          value={searchTerm}
+          onFocus={() => {
+            onOpen();
+          }}
+          onChange={e => {
+            const v = e.target.value;
+            setSearchTerm(v);
+            onSelect(v);
+            if (!isOpen) onOpen();
+          }}
+          placeholder={placeholder}
+          className="w-full min-h-[52px] pl-4 pr-10 rounded-input border border-line bg-surface focus:bg-white focus:border-text text-base font-medium text-text placeholder:text-text-3 transition-colors"
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={`Toggle ${label} dropdown`}
+          onClick={() => (isOpen ? onClose() : onOpen())}
+          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-text-2 hover:text-text cursor-pointer"
+        >
+          <ChevronDown
+            className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </div>
+
+      {isOpen && (
+        <div
+          role="listbox"
+          className="absolute left-0 right-0 top-[calc(100%+6px)] max-h-64 overflow-y-auto rounded-card border border-line bg-white shadow-sh-2 z-40 divide-y divide-line-soft"
+        >
+          {filtered.map(opt => {
+            const active = opt.name.toLowerCase() === value.trim().toLowerCase();
+            return (
+              <button
+                key={opt.name}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  setSearchTerm(opt.name);
+                  onSelect(opt.name);
+                  onClose();
+                }}
+                className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 hover:bg-surface transition-colors cursor-pointer ${
+                  active ? 'bg-accent-soft/60' : ''
+                }`}
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <MapPin className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <strong className="text-sm font-semibold text-text block truncate">
+                      {opt.name}
+                    </strong>
+                    {opt.note && (
+                      <span className="text-xs text-text-2 block truncate">
+                        {opt.note}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <span className="text-xs font-medium text-text-3 shrink-0">
+                  {opt.region}
+                </span>
+              </button>
+            );
+          })}
+
+          {!exactMatch && searchTerm.trim().length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelect(searchTerm.trim());
+                onClose();
+              }}
+              className="w-full text-left px-4 py-3 bg-surface/60 hover:bg-surface text-sm font-semibold text-accent cursor-pointer"
+            >
+              Use custom location: “{searchTerm.trim()}”
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const CabBookingForm: React.FC<CabBookingFormProps> = ({
   draft,
   onChange,
@@ -39,8 +207,28 @@ export const CabBookingForm: React.FC<CabBookingFormProps> = ({
   onSeePrices,
 }) => {
   const minDate = getMinAllowedDateString(minAdvanceHours);
+  const [openDropdown, setOpenDropdown] = useState<'pickup' | 'destination' | null>(null);
+  const routeContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onMouseDown = (e: MouseEvent) => {
+      if (routeContainerRef.current && !routeContainerRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenDropdown(null);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   const swapCities = () => {
+    setOpenDropdown(null);
     onChange(prev => ({
       ...prev,
       pickup: prev.destination,
@@ -53,7 +241,7 @@ export const CabBookingForm: React.FC<CabBookingFormProps> = ({
       id="cab-booking-form"
       className="rounded-card border border-line bg-white p-5 sm:p-7 shadow-sh-2 space-y-5"
     >
-      {/* Top Row: Uber-style Segmented Journey Switch + Advance Badge */}
+      {/* Top Row: Segmented Journey Switch + Advance Badge */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-grid grid-cols-2 p-1 rounded-btn bg-surface border border-line-soft">
           <button
@@ -85,9 +273,8 @@ export const CabBookingForm: React.FC<CabBookingFormProps> = ({
         </span>
       </div>
 
-      {/* Uber-Style Connected Pickup ● ──> ■ Destination Inputs */}
-      <div className="relative flex items-stretch gap-3">
-        {/* Vertical Dot-Line-Square Indicator */}
+      {/* Uber-Style Connected Pickup ● ──> ■ Destination Dropdown Stack */}
+      <div ref={routeContainerRef} className="relative flex items-stretch gap-3">
         <div className="flex flex-col items-center py-5 shrink-0" aria-hidden="true">
           <span className="w-3 h-3 rounded-full bg-text ring-4 ring-surface" />
           <span className="w-[2px] flex-1 bg-text/25 my-1" />
@@ -95,48 +282,35 @@ export const CabBookingForm: React.FC<CabBookingFormProps> = ({
         </div>
 
         <div className="flex-1 space-y-3 min-w-0">
-          <div>
-            <label htmlFor="uber-pickup" className="sr-only">
-              Pickup city
-            </label>
-            <input
+          <div className={openDropdown === 'pickup' ? 'relative z-40' : 'relative z-10'}>
+            <LocationDropdown
               id="uber-pickup"
-              type="text"
-              list="uber-pickup-hubs"
+              label="Pickup city"
+              placeholder="Select pickup city (Delhi, Chandigarh, Haridwar...)"
               value={draft.pickup}
-              onChange={e => onChange(prev => ({ ...prev, pickup: e.target.value }))}
-              placeholder="Pickup city (e.g. Delhi, Chandigarh)"
-              className="w-full min-h-[52px] px-4 rounded-input border border-line bg-surface focus:bg-white focus:border-text text-base font-medium text-text placeholder:text-text-3 transition-colors"
+              options={PICKUP_LOCATIONS}
+              isOpen={openDropdown === 'pickup'}
+              onOpen={() => setOpenDropdown('pickup')}
+              onClose={() => setOpenDropdown(null)}
+              onSelect={val => onChange(prev => ({ ...prev, pickup: val }))}
             />
-            <datalist id="uber-pickup-hubs">
-              {POPULAR_PICKUPS.map(city => (
-                <option key={city} value={city} />
-              ))}
-            </datalist>
           </div>
 
-          <div>
-            <label htmlFor="uber-dest" className="sr-only">
-              Destination city
-            </label>
-            <input
+          <div className={openDropdown === 'destination' ? 'relative z-40' : 'relative z-10'}>
+            <LocationDropdown
               id="uber-dest"
-              type="text"
-              list="uber-dest-hubs"
+              label="Destination city"
+              placeholder="Select destination (Manali, Shimla, Kasol...)"
               value={draft.destination}
-              onChange={e => onChange(prev => ({ ...prev, destination: e.target.value }))}
-              placeholder="Destination (e.g. Manali, Shimla, Dharamshala)"
-              className="w-full min-h-[52px] px-4 rounded-input border border-line bg-surface focus:bg-white focus:border-text text-base font-medium text-text placeholder:text-text-3 transition-colors"
+              options={DESTINATION_LOCATIONS}
+              isOpen={openDropdown === 'destination'}
+              onOpen={() => setOpenDropdown('destination')}
+              onClose={() => setOpenDropdown(null)}
+              onSelect={val => onChange(prev => ({ ...prev, destination: val }))}
             />
-            <datalist id="uber-dest-hubs">
-              {POPULAR_DESTINATIONS.map(city => (
-                <option key={city} value={city} />
-              ))}
-            </datalist>
           </div>
         </div>
 
-        {/* Swap Button */}
         <button
           type="button"
           onClick={swapCities}
@@ -148,7 +322,7 @@ export const CabBookingForm: React.FC<CabBookingFormProps> = ({
         </button>
       </div>
 
-      {/* Helpful Popular Corridors */}
+      {/* Quick Corridors */}
       <div className="flex flex-wrap items-center gap-1.5">
         {QUICK_ROUTES.map(r => {
           const isCurrent =
@@ -158,7 +332,10 @@ export const CabBookingForm: React.FC<CabBookingFormProps> = ({
             <button
               key={`${r.p}-${r.d}`}
               type="button"
-              onClick={() => onChange(prev => ({ ...prev, pickup: r.p, destination: r.d }))}
+              onClick={() => {
+                setOpenDropdown(null);
+                onChange(prev => ({ ...prev, pickup: r.p, destination: r.d }));
+              }}
               className={`min-h-[34px] px-3 py-1 rounded-pill border text-xs font-medium transition-colors cursor-pointer ${
                 isCurrent
                   ? 'bg-text text-white border-text'
@@ -171,7 +348,7 @@ export const CabBookingForm: React.FC<CabBookingFormProps> = ({
         })}
       </div>
 
-      {/* Date, Return/Time, and Travellers Grid */}
+      {/* Date, Return/Time, and Travellers */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
         <div>
           <label htmlFor="uber-date" className="flex items-center gap-1.5 text-xs font-semibold text-text-2 mb-1.5">
@@ -209,27 +386,21 @@ export const CabBookingForm: React.FC<CabBookingFormProps> = ({
               <Clock className="w-3.5 h-3.5 text-accent" />
               <span>Pickup time</span>
             </label>
-            <select
+            <CustomSelect
               id="uber-time"
               value={draft.pickupTime}
-              onChange={e => onChange(prev => ({ ...prev, pickupTime: e.target.value }))}
-              className="w-full min-h-[48px] px-3.5 rounded-input border border-line bg-surface focus:bg-white text-base text-text cursor-pointer"
-            >
-              {[
-                '05:00 AM',
-                '06:00 AM',
-                '07:00 AM',
-                '08:00 AM',
-                '09:00 AM',
-                '10:00 AM',
-                '08:00 PM (Overnight)',
-                '09:00 PM (Overnight)',
-              ].map(t => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
+              onChange={val => onChange(prev => ({ ...prev, pickupTime: val }))}
+              options={[
+                { value: '05:00 AM', label: '05:00 AM', description: 'Early morning departure' },
+                { value: '06:00 AM', label: '06:00 AM', description: 'Beats highway traffic' },
+                { value: '07:00 AM', label: '07:00 AM' },
+                { value: '08:00 AM', label: '08:00 AM', badge: 'Popular' },
+                { value: '09:00 AM', label: '09:00 AM' },
+                { value: '10:00 AM', label: '10:00 AM' },
+                { value: '08:00 PM (Overnight)', label: '08:00 PM (Overnight)', description: 'Overnight hill transit' },
+                { value: '09:00 PM (Overnight)', label: '09:00 PM (Overnight)', description: 'Overnight hill transit' },
+              ]}
+            />
           </div>
         )}
       </div>
@@ -238,7 +409,10 @@ export const CabBookingForm: React.FC<CabBookingFormProps> = ({
       <div className="p-3.5 rounded-input border border-line bg-surface/70 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Users className="w-4 h-4 text-accent shrink-0" />
-          <span className="text-sm font-semibold text-text">Travellers</span>
+          <div>
+            <span className="text-sm font-semibold text-text block">Travellers</span>
+            <span className="text-xs text-text-2">Auto-filters fitting cabs below</span>
+          </div>
         </div>
 
         <div className="flex items-center gap-5">

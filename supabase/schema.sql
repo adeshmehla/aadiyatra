@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS public.aadi_cab_bookings (
   adults INTEGER NOT NULL CHECK (adults >= 1),
   children INTEGER NOT NULL DEFAULT 0 CHECK (children >= 0),
   total_passengers INTEGER NOT NULL CHECK (total_passengers >= 1),
-  vehicle_category_id TEXT NOT NULL CHECK (vehicle_category_id IN ('sedan', 'suv', 'premium-suv', 'tempo')),
+  vehicle_category_id TEXT NOT NULL CHECK (vehicle_category_id IN ('hatchback', 'sedan', 'suv', 'premium-suv', 'tempo')),
   vehicle_category_name TEXT NOT NULL,
   route_info JSONB NOT NULL,
   agreed_stops JSONB NOT NULL DEFAULT '[]'::jsonb,

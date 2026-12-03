@@ -6,6 +6,7 @@ import { QUICK_CUSTOMER_QUESTIONS, INTENT_LABELS } from '../features/chat/consta
 import { FormattedReply } from '../features/chat/FormattedReply';
 import { SITE_CONFIG, getWhatsAppLink } from '../config/site';
 import { trackWhatsAppClick } from '../utils/tracking';
+import { CustomSelect } from './ui/CustomSelect';
 
 export const FloatingChatbot: React.FC = () => {
   const location = useLocation();
@@ -133,18 +134,18 @@ export const FloatingChatbot: React.FC = () => {
               <label htmlFor="widget-model-select" className="text-xs font-medium text-text-2 shrink-0">
                 AI:
               </label>
-              <select
+              <CustomSelect
                 id="widget-model-select"
                 value={selectedModel}
-                onChange={e => setSelectedModel(e.target.value)}
-                className="min-h-[34px] max-w-[170px] px-2 py-1 rounded-input border border-line bg-surface text-xs font-medium text-text truncate cursor-pointer"
-              >
-                {models.map(m => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedModel}
+                variant="compact"
+                className="w-[180px]"
+                options={models.map(m => ({
+                  value: m.id,
+                  label: m.label,
+                  badge: m.badge,
+                }))}
+              />
             </div>
 
             <a

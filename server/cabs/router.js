@@ -64,7 +64,10 @@ export async function handleCabAndAuthRoute({ method, url, headers, body }) {
           luggageCapacity: v.luggageCapacity,
           acInfo: v.acInfo,
           suitableFor: v.suitableFor,
+          extraKmRate: v.extraKmRate,
+          highAltitudeReady: v.highAltitudeReady,
           image: v.image,
+          slides: v.slides || [{ src: v.image, modelLabel: v.categoryName }],
         })),
         hubs: CAB_HUBS,
         presetRoutes: PRESET_ROUTES.map(r => ({
