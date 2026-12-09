@@ -68,6 +68,7 @@ function attachAiMiddleware(middlewares, apiKey) {
 
     if (
       urlPath.startsWith('/api/hotels') ||
+      urlPath.startsWith('/api/partners') ||
       urlPath === '/api/hotel-price' ||
       urlPath.startsWith('/api/admin/hotels')
     ) {

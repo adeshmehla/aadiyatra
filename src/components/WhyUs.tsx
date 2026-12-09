@@ -9,7 +9,7 @@ const REASONS = [
       </svg>
     ),
     title: 'Carefully selected local stays',
-    description: 'Boutique cottages, homestays and family hotels personally vetted for warmth, hygiene and mountain views.',
+    description: 'Boutique cottages, homestays and family hotels checked for comfort, hygiene and mountain views.',
   },
   {
     icon: (

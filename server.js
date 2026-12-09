@@ -105,6 +105,7 @@ const server = http.createServer(async (req, res) => {
 
   if (
     urlPath.startsWith('/api/hotels') ||
+    urlPath.startsWith('/api/partners') ||
     urlPath === '/api/hotel-price' ||
     urlPath.startsWith('/api/admin/hotels')
   ) {

@@ -12,9 +12,9 @@ import { SITE_CONFIG, getWhatsAppLink } from '../../config/site';
 const WHY_US_PILLARS = [
   {
     icon: Sparkles,
-    title: 'Clean, inspected private cars',
+    title: 'Clean, private commercial cars',
     description:
-      'Sanitized, comfortable vehicles verified before departure — reserved exclusively for your group with zero seat-sharing.',
+      'Sanitized, comfortable vehicles reserved exclusively for your group with zero seat-sharing.',
   },
   {
     icon: UserCheck,
@@ -54,7 +54,7 @@ export const CabWhyChooseUs: React.FC = () => {
             Why families & groups choose AadiYatra Cabs
           </h2>
           <p className="mt-2 text-secondary">
-            Most outstation cab stress happens over hidden toll demands and unverified drivers. We eliminate both upfront.
+            Most outstation cab stress happens over hidden toll demands and unclear driver details. We resolve both upfront.
           </p>
         </div>
 

@@ -28,7 +28,7 @@ export const FinalCta: React.FC = () => {
           Let's plan your next escape.
         </h2>
         <p className="mt-3 text-base sm:text-lg text-white/90 max-w-lg mx-auto leading-relaxed">
-          Private cabs, vetted Himalayan stays, and local support on the ground.
+          Private cabs, Himalayan hotel stays, and local support on the ground.
         </p>
         <div className="mt-8">
           <button

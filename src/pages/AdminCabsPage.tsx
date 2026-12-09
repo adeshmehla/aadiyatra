@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import {
   Search,
   ShieldAlert,
-  Settings,
   Save,
-  Bell,
   Lock,
+  LayoutGrid,
+  List,
+  RefreshCw,
 } from 'lucide-react';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
@@ -14,6 +15,17 @@ import { BookingStatusBadge } from '../components/cabs/BookingStatusTimeline';
 import { useAuth } from '../context/AuthContext';
 import { AdminBookingRecord, BookingStatus } from '../features/cabs/types';
 import { CustomSelect } from '../components/ui/CustomSelect';
+import { CAB_BOARD_STAGES } from '../config/adminReadiness';
+
+export type CabStageFilter =
+  | 'ALL'
+  | 'new'
+  | 'quoted'
+  | 'waiting'
+  | 'confirmed'
+  | 'driver_assigned'
+  | 'completed'
+  | 'cancelled';
 
 const ALL_STATUSES: BookingStatus[] = [
   'Request Received',
@@ -34,14 +46,29 @@ const PAYMENT_STATUSES = [
   'Refunded',
 ];
 
-export const AdminCabsPage: React.FC = () => {
+interface AdminCabsPageProps {
+  embeddedToken?: string | null;
+  initialStageHint?: { stage: CabStageFilter; seq: number };
+  onDataChanged?: () => void;
+}
+
+export const AdminCabsPage: React.FC<AdminCabsPageProps> = ({
+  embeddedToken = null,
+  initialStageHint,
+  onDataChanged,
+}) => {
+  const isEmbedded = Boolean(embeddedToken);
   const { user, isAuthReady, authHeaders } = useAuth();
 
+  const resolvedAuthHeaders = useCallback((): Record<string, string> => {
+    if (embeddedToken) return { Authorization: `Bearer ${embeddedToken}` };
+    return authHeaders();
+  }, [embeddedToken, authHeaders]);
+
   const [bookings, setBookings] = useState<AdminBookingRecord[]>([]);
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [stageFilter, setStageFilter] = useState<CabStageFilter>(initialStageHint?.stage || 'ALL');
+  const [viewMode, setViewMode] = useState<'list' | 'board'>('board');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [minAdvanceHours, setMinAdvanceHours] = useState<number>(4);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Editable ops form state for selected booking
@@ -68,48 +95,33 @@ export const AdminCabsPage: React.FC = () => {
   selectedIdRef.current = selectedId;
   const prevEditorIdRef = useRef<string | null>(null);
 
-  const [systemStatus, setSystemStatus] = useState<{
-    storageMode: string;
-    supabaseConnected: boolean;
-    supabaseError?: string | null;
-    gmailConfigured: boolean;
-    adminAlertEmail?: string | null;
-  } | null>(null);
-  const [testingEmail, setTestingEmail] = useState(false);
+  useEffect(() => {
+    if (initialStageHint?.stage) {
+      setStageFilter(initialStageHint.stage);
+    }
+  }, [initialStageHint?.seq, initialStageHint?.stage]);
 
   useEffect(() => {
     document.title = 'Cab Operations Console | AadiYatra';
   }, []);
 
   const loadAdminData = useCallback(async () => {
-    if (!user || user.role !== 'admin') return;
+    if (!embeddedToken && (!user || user.role !== 'admin')) return;
     setLoading(true);
     setLoadError(null);
     try {
       const qs = new URLSearchParams();
-      if (statusFilter !== 'ALL') qs.set('status', statusFilter);
       if (searchQuery.trim()) qs.set('search', searchQuery.trim());
 
-      const [bkRes, cfgRes, statusRes] = await Promise.all([
-        fetch(`/api/admin/cabs/bookings?${qs.toString()}`, {
-          headers: authHeaders(),
-          cache: 'no-store',
-        }),
-        fetch('/api/admin/cabs/config', {
-          headers: authHeaders(),
-          cache: 'no-store',
-        }),
-        fetch('/api/admin/cabs/status', {
-          headers: authHeaders(),
-          cache: 'no-store',
-        }),
-      ]);
+      const bkRes = await fetch(`/api/admin/cabs/bookings?${qs.toString()}`, {
+        headers: resolvedAuthHeaders(),
+        cache: 'no-store',
+      });
 
       if (bkRes.ok) {
         const data = await bkRes.json();
         const list = data.bookings || [];
         setBookings(list);
-        setNotifications(data.notifications || []);
         if (!selectedIdRef.current && list.length > 0) {
           setSelectedId(list[0].id);
         }
@@ -117,44 +129,12 @@ export const AdminCabsPage: React.FC = () => {
         const errData = await bkRes.json().catch(() => ({}));
         setLoadError(errData.error || `Failed to load bookings (HTTP ${bkRes.status}).`);
       }
-      if (cfgRes.ok) {
-        const cfg = await cfgRes.json();
-        if (cfg.config?.minAdvanceHours) {
-          setMinAdvanceHours(cfg.config.minAdvanceHours);
-        }
-      }
-      if (statusRes.ok) {
-        const st = await statusRes.json();
-        setSystemStatus(st);
-      }
     } catch {
-      setLoadError('Network error loading operations data.');
+      setLoadError('Network error loading cab bookings.');
     } finally {
       setLoading(false);
     }
-  }, [user, statusFilter, searchQuery, authHeaders]);
-
-  const handleSendTestEmail = async () => {
-    setSaveError(null);
-    setSaveMessage(null);
-    setTestingEmail(true);
-    try {
-      const res = await fetch('/api/admin/cabs/test-email', {
-        method: 'POST',
-        headers: authHeaders(),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setSaveError(data.error || data.reason || 'Test email failed.');
-      } else {
-        setSaveMessage(`Test email sent via Gmail SMTP to ${data.recipient}!`);
-      }
-    } catch {
-      setSaveError('Network error sending test email.');
-    } finally {
-      setTestingEmail(false);
-    }
-  };
+  }, [embeddedToken, user, searchQuery, resolvedAuthHeaders]);
 
   useEffect(() => {
     loadAdminData();
@@ -204,7 +184,7 @@ export const AdminCabsPage: React.FC = () => {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          ...authHeaders(),
+          ...resolvedAuthHeaders(),
         },
         body: JSON.stringify({
           supplierCost: Number(supplierCost) || 0,
@@ -234,38 +214,16 @@ export const AdminCabsPage: React.FC = () => {
         return;
       }
       setSaveMessage(
-        `Saved ${data.booking.referenceId} (${data.booking.status}). Notification logged.`
+        `Saved ${data.booking.referenceId} (${data.booking.status}). Customer email notification logged.`
       );
       await loadAdminData();
+      onDataChanged?.();
     } catch {
       setSaveError('Network error saving updates.');
     }
   };
 
-  const handleSaveMinAdvanceHours = async () => {
-    setSaveError(null);
-    setSaveMessage(null);
-    try {
-      const res = await fetch('/api/admin/cabs/config', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...authHeaders(),
-        },
-        body: JSON.stringify({ minAdvanceHours }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setSaveError(data.error || 'Could not update setting.');
-        return;
-      }
-      setSaveMessage(`Minimum advance booking cutoff updated to ${data.config.minAdvanceHours} hours.`);
-    } catch {
-      setSaveError('Failed to save configuration.');
-    }
-  };
-
-  if (!isAuthReady) {
+  if (!isEmbedded && !isAuthReady) {
     return (
       <div className="min-h-screen bg-bg text-text flex items-center justify-center">
         <p className="text-base text-text-2">Checking staff authorization...</p>
@@ -273,7 +231,7 @@ export const AdminCabsPage: React.FC = () => {
     );
   }
 
-  if (!user || user.role !== 'admin') {
+  if (!isEmbedded && (!user || user.role !== 'admin')) {
     return (
       <div className="min-h-screen flex flex-col bg-bg text-text">
         <Header />
@@ -298,132 +256,115 @@ export const AdminCabsPage: React.FC = () => {
     );
   }
 
-  return (
-    <div className="min-h-screen flex flex-col bg-bg text-text">
-      <Header />
+  const filteredBookings =
+    stageFilter === 'ALL'
+      ? bookings
+      : bookings.filter(b => {
+          const stageObj = CAB_BOARD_STAGES.find(s => s.id === stageFilter);
+          return stageObj ? stageObj.matchBooking(b) : true;
+        });
 
-      <main className="flex-1 section bg-surface/50">
-        <div className="container-page space-y-8">
-          {/* Header & Advance Cutoff Config */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+  return (
+    <div className={isEmbedded ? 'space-y-6' : 'min-h-screen flex flex-col bg-bg text-text'}>
+      {!isEmbedded && <Header />}
+
+      <main className={isEmbedded ? 'space-y-6' : 'flex-1 section bg-surface/50'}>
+        <div className={isEmbedded ? 'space-y-6' : 'container-page space-y-6'}>
+          {/* Purpose Banner + View Mode */}
+          <div className="rounded-card border border-line-soft bg-white p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <span className="text-xs font-bold text-accent uppercase tracking-wider block">
-                Protected Operations Console (Internal Only)
-              </span>
-              <h1 className="text-2xl sm:text-4xl font-bold text-text mt-1">
-                Private Cab Verification & Dispatch
-              </h1>
-              <p className="text-sm text-text-2 mt-1">
-                Supplier rates and internal operational notes are strictly hidden from customer views.
+              <p className="text-sm text-text-2">
+                <strong className="text-text">What this page is for:</strong> Verify cab availability, send custom fare quotes, and assign drivers. Supplier costs stay private.
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Link
-                  to="/admin/hotels"
-                  className="inline-flex items-center px-3.5 py-2 rounded-btn border border-accent/30 bg-accent-soft text-accent text-xs font-semibold hover:bg-accent hover:text-white transition-colors"
-                >
-                  Open Hotel Management Console →
-                </Link>
-              </div>
+              <p className="text-xs text-accent font-semibold mt-1">
+                Next action: Check &ldquo;New&rdquo; or &ldquo;Confirmed&rdquo; requests below and assign driver details before pickup.
+              </p>
             </div>
 
-            <div className="p-3.5 rounded-card border border-line bg-white flex flex-wrap items-center gap-3 shadow-sh-1">
-              <Settings className="w-4 h-4 text-accent" />
-              <label htmlFor="min-adv-hours" className="text-xs font-semibold text-text">
-                Min advance cutoff (hrs):
-              </label>
-              <input
-                id="min-adv-hours"
-                type="number"
-                min={12}
-                max={336}
-                value={minAdvanceHours}
-                onChange={e => setMinAdvanceHours(Number(e.target.value))}
-                className="w-20 min-h-[38px] px-2.5 rounded-input border border-line text-sm font-semibold"
-              />
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={handleSaveMinAdvanceHours}
-                className="min-h-[38px] px-3.5 rounded-btn bg-text text-white text-xs font-semibold cursor-pointer"
+                onClick={() => setViewMode('board')}
+                className={`min-h-[40px] px-3.5 rounded-btn text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${
+                  viewMode === 'board'
+                    ? 'bg-accent text-white border-accent'
+                    : 'bg-surface border-line-soft text-text-2'
+                }`}
               >
-                Update Cutoff
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Status Board</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`min-h-[40px] px-3.5 rounded-btn text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${
+                  viewMode === 'list'
+                    ? 'bg-accent text-white border-accent'
+                    : 'bg-surface border-line-soft text-text-2'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>Flat List</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => loadAdminData()}
+                className="min-h-[40px] px-3.5 rounded-btn border border-line bg-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
               </button>
             </div>
           </div>
-
-          {/* Live Supabase Postgres & Gmail SMTP Integration Status Banner */}
-          {systemStatus && (
-            <div className="rounded-card border border-line bg-white p-4 flex flex-wrap items-center justify-between gap-4 shadow-sh-1">
-              <div className="flex flex-wrap items-center gap-3 text-xs">
-                <span
-                  className={`px-3 py-1.5 rounded-pill font-semibold border ${
-                    systemStatus.supabaseConnected
-                      ? 'bg-accent-soft text-accent border-accent/25'
-                      : 'bg-notice-bg text-text border-notice-line'
-                  }`}
-                >
-                  Database:{' '}
-                  {systemStatus.supabaseConnected
-                    ? 'Supabase Postgres Connected'
-                    : systemStatus.supabaseError
-                    ? `Supabase Error (${systemStatus.supabaseError})`
-                    : 'Local JSON Fallback (Add SUPABASE_URL & SUPABASE_SERVICE_ROLE_KEY in .env)'}
-                </span>
-
-                <span
-                  className={`px-3 py-1.5 rounded-pill font-semibold border ${
-                    systemStatus.gmailConfigured
-                      ? 'bg-accent-soft text-accent border-accent/25'
-                      : 'bg-notice-bg text-text border-notice-line'
-                  }`}
-                >
-                  Email Alerts:{' '}
-                  {systemStatus.gmailConfigured
-                    ? `Gmail SMTP Ready (${systemStatus.adminAlertEmail})`
-                    : 'Not Configured (Add GMAIL_USER & GMAIL_APP_PASSWORD in .env)'}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                disabled={testingEmail}
-                onClick={handleSendTestEmail}
-                className="min-h-[38px] px-4 rounded-btn border border-line hover:border-text bg-surface text-xs font-semibold text-text cursor-pointer disabled:opacity-50"
-              >
-                {testingEmail ? 'Sending...' : 'Send Test Gmail Alert'}
-              </button>
-            </div>
-          )}
 
           {loadError && (
             <div role="alert" className="p-4 rounded-card bg-notice-bg border border-notice-line flex items-start gap-3 text-sm text-danger">
               <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
               <div>
-                <strong className="font-semibold block">Database Error</strong>
+                <strong className="font-semibold block">Could not load bookings</strong>
                 <span>{loadError}</span>
               </div>
             </div>
           )}
 
-          {systemStatus && !systemStatus.supabaseConnected && (
-            <div className="p-4 rounded-card bg-notice-bg border border-notice-line text-sm text-text space-y-1">
-              <strong className="font-semibold block text-danger">
-                Action Required for Persistent Live Data:
-              </strong>
-              {!systemStatus.supabaseError ? (
-                <p>
-                  Running on temporary local/lambda <code>/tmp</code> storage. On Vercel, each serverless container has a separate <code>/tmp</code> folder so bookings appear to fluctuate. Add <code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>, <code>GMAIL_USER</code>, and <code>GMAIL_APP_PASSWORD</code> in Vercel Project Settings → Environment Variables and redeploy.
-                </p>
-              ) : (
-                <p>
-                  Supabase connected cleanly, but Postgres returned: <strong>{systemStatus.supabaseError}</strong>. Run the SQL <code>GRANT</code> block from <code>supabase/schema.sql</code> in Supabase SQL Editor.
-                </p>
-              )}
-            </div>
-          )}
+          {/* 7-Stage Pipeline Summary Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setStageFilter('ALL')}
+              className={`p-3 rounded-card border text-left transition-all cursor-pointer min-h-[44px] ${
+                stageFilter === 'ALL'
+                  ? 'border-accent bg-accent/10 ring-1 ring-accent'
+                  : 'border-line-soft bg-white hover:border-line'
+              }`}
+            >
+              <span className="text-text-2 font-semibold block truncate">All stages</span>
+              <strong className="text-lg font-bold text-text tabular-nums">{bookings.length}</strong>
+            </button>
+            {CAB_BOARD_STAGES.map(stage => {
+              const count = bookings.filter(b => stage.matchBooking(b)).length;
+              const active = stageFilter === stage.id;
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  onClick={() => setStageFilter(active ? 'ALL' : (stage.id as CabStageFilter))}
+                  className={`p-3 rounded-card border text-left transition-all cursor-pointer min-h-[44px] ${
+                    active
+                      ? 'border-accent bg-accent/10 ring-1 ring-accent'
+                      : 'border-line-soft bg-white hover:border-line'
+                  }`}
+                >
+                  <span className="text-text-2 font-semibold block truncate">{stage.label}</span>
+                  <strong className="text-lg font-bold text-text tabular-nums">{count}</strong>
+                </button>
+              );
+            })}
+          </div>
 
-          {/* Search & Status Filters */}
-          <div className="rounded-card border border-line bg-white p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-            <div className="relative flex-1 max-w-md">
+          {/* Search */}
+          <div className="rounded-card border border-line-soft bg-white p-3.5">
+            <div className="relative max-w-md">
               <Search className="w-4 h-4 text-text-3 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -433,57 +374,81 @@ export const AdminCabsPage: React.FC = () => {
                 className="w-full min-h-[44px] pl-10 pr-4 rounded-input border border-line text-sm"
               />
             </div>
-
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-              {['ALL', ...ALL_STATUSES].map(st => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`shrink-0 min-h-[38px] px-3 rounded-pill border text-xs font-semibold cursor-pointer ${statusFilter === st
-                      ? 'bg-text text-white border-text'
-                      : 'bg-surface border-line-soft text-text-2 hover:text-text'
-                    }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left 5 Cols: Request Queue */}
-            <div className="lg:col-span-5 space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-base font-semibold text-text">
-                  Booking Requests ({bookings.length})
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => loadAdminData()}
-                  className="text-xs font-semibold text-accent underline cursor-pointer"
-                >
-                  {loading ? 'Refreshing...' : 'Refresh'}
-                </button>
-              </div>
-
-              {bookings.length === 0 ? (
-                <div className="p-6 rounded-card border border-line bg-white text-sm text-text-2">
-                  No cab booking requests match this filter yet.
+            {/* Left 5 Cols: Grouped Status Board or Flat Queue */}
+            <div className="lg:col-span-5 space-y-4">
+              {filteredBookings.length === 0 ? (
+                <div className="p-6 rounded-card border border-line-soft bg-white text-sm text-text-2">
+                  No cab bookings in this stage right now.
+                </div>
+              ) : viewMode === 'board' && stageFilter === 'ALL' ? (
+                <div className="space-y-4 max-h-[820px] overflow-y-auto pr-1">
+                  {CAB_BOARD_STAGES.map(stage => {
+                    const groupItems = filteredBookings.filter(b => stage.matchBooking(b));
+                    if (groupItems.length === 0) return null;
+                    return (
+                      <div key={stage.id} className="space-y-2">
+                        <div className="flex items-center justify-between px-1">
+                          <h2 className="text-xs font-bold uppercase tracking-wider text-text-2">
+                            {stage.label} ({groupItems.length})
+                          </h2>
+                          <span className="text-[11px] text-text-3">{stage.description}</span>
+                        </div>
+                        <div className="space-y-2">
+                          {groupItems.map(b => {
+                            const isSelected = b.id === activeBooking?.id;
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => setSelectedId(b.id)}
+                                className={`w-full text-left rounded-card border p-3.5 transition-all cursor-pointer space-y-1.5 ${
+                                  isSelected
+                                    ? 'border-accent bg-white ring-2 ring-accent shadow-sh-1'
+                                    : 'border-line-soft bg-white hover:border-text'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-text">{b.referenceId}</span>
+                                  <BookingStatusBadge status={b.status} />
+                                </div>
+                                <p className="text-sm font-semibold text-text">
+                                  {b.pickup} → {b.destination}
+                                </p>
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-2">
+                                  <span>
+                                    {b.customerDetails.name} · {b.customerDetails.phone}
+                                  </span>
+                                  <strong className="text-text tabular-nums">
+                                    {b.quotedPricing.totalFare
+                                      ? `₹${b.quotedPricing.totalFare.toLocaleString('en-IN')}`
+                                      : 'Needs Quote'}
+                                  </strong>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
-                <div className="space-y-3 max-h-[760px] overflow-y-auto pr-1">
-                  {bookings.map(b => {
+                <div className="space-y-3 max-h-[820px] overflow-y-auto pr-1">
+                  {filteredBookings.map(b => {
                     const isSelected = b.id === activeBooking?.id;
                     return (
                       <button
                         key={b.id}
                         type="button"
                         onClick={() => setSelectedId(b.id)}
-                        className={`w-full text-left rounded-card border p-4 transition-all cursor-pointer space-y-2 ${isSelected
-                            ? 'border-accent bg-white ring-1 ring-accent shadow-sh-1'
+                        className={`w-full text-left rounded-card border p-4 transition-all cursor-pointer space-y-2 ${
+                          isSelected
+                            ? 'border-accent bg-white ring-2 ring-accent shadow-sh-1'
                             : 'border-line-soft bg-white hover:border-text'
-                          }`}
+                        }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-text">{b.referenceId}</span>
@@ -507,26 +472,6 @@ export const AdminCabsPage: React.FC = () => {
                   })}
                 </div>
               )}
-
-              {/* Activity Notification Feed */}
-              <div className="rounded-card border border-line bg-white p-5 space-y-3 mt-4">
-                <div className="flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-accent" />
-                  <h3 className="text-sm font-semibold text-text">System Notifications Log</h3>
-                </div>
-                {notifications.length === 0 ? (
-                  <p className="text-xs text-text-2">No notification events yet.</p>
-                ) : (
-                  <ul className="space-y-2 max-h-56 overflow-y-auto text-xs">
-                    {notifications.slice(0, 12).map((n: any) => (
-                      <li key={n.id} className="p-2.5 rounded-input bg-surface border border-line-soft">
-                        <span className="font-semibold text-text block">{n.eventType}</span>
-                        <span className="text-text-2">{n.message}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
             </div>
 
             {/* Right 7 Cols: Booking Editor */}
@@ -772,7 +717,7 @@ export const AdminCabsPage: React.FC = () => {
         </div>
       </main>
 
-      <Footer />
+      {!isEmbedded && <Footer />}
     </div>
   );
 };

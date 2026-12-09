@@ -8,6 +8,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { computeServerHotelPrice } from './priceEngine.js';
 import { sanitizeAndPrepareHotelImage } from './imageSecurity.js';
+import { getAdminAlertEmail, isGmailConfigured, sendEmail } from '../notifications/emailService.js';
+import { evaluateHotelReadiness, HOTEL_PLAIN_DICTIONARY } from './readinessConfig.js';
 
 export function isSupabaseHotelsConfigured() {
   return Boolean(
@@ -80,6 +82,100 @@ export async function verifySupabaseAdmin(headers, { supabaseClient } = {}) {
 }
 
 /**
+ * Verifies a Supabase Auth JWT for Hotel Owner / Partner portal access (`role` in `'hotel_owner' | 'admin'`).
+ */
+export async function verifySupabaseHotelOwner(headers, { supabaseClient } = {}) {
+  const token = extractAuthBearer(headers);
+  if (!token) {
+    return { ok: false, status: 401, error: 'Hotel partner sign-in required.' };
+  }
+
+  const supabase = supabaseClient || getServiceSupabaseClient();
+  if (!supabase) {
+    return { ok: false, status: 503, error: 'Supabase service credentials are not configured on the server.' };
+  }
+
+  const { data: userRes, error: authErr } = await supabase.auth.getUser(token);
+  if (authErr || !userRes?.user) {
+    return { ok: false, status: 401, error: 'Invalid or expired partner session token.' };
+  }
+
+  const { data: profile, error: profErr } = await supabase
+    .from('profiles')
+    .select('id, role, full_name, phone')
+    .eq('id', userRes.user.id)
+    .maybeSingle();
+
+  if (profErr) {
+    return { ok: false, status: 500, error: `Failed to verify partner profile: ${profErr.message}` };
+  }
+
+  if (!profile || !['hotel_owner', 'admin'].includes(profile.role)) {
+    const foundRole = profile?.role || 'customer';
+    return {
+      ok: false,
+      status: 403,
+      error: `Hotel Partner access required (current role: ${foundRole}). Ask AadiYatra Admin to onboard your partner account.`,
+    };
+  }
+
+  return { ok: true, user: userRes.user, profile };
+}
+
+/**
+ * Verifies any signed-in Supabase Auth user (`customer | hotel_owner | admin`) on the server.
+ */
+export async function verifySupabaseUser(headers, { supabaseClient } = {}) {
+  const token = extractAuthBearer(headers);
+  if (!token) {
+    return { ok: false, status: 401, error: 'Sign in required.' };
+  }
+
+  const supabase = supabaseClient || getServiceSupabaseClient();
+  if (!supabase) {
+    return { ok: false, status: 503, error: 'Authentication service is not configured on the server.' };
+  }
+
+  const { data: userRes, error: authErr } = await supabase.auth.getUser(token);
+  if (authErr || !userRes?.user) {
+    return { ok: false, status: 401, error: 'Invalid or expired session token.' };
+  }
+
+  const { data: profile, error: profErr } = await supabase
+    .from('profiles')
+    .select('id, role, full_name, phone')
+    .eq('id', userRes.user.id)
+    .maybeSingle();
+
+  if (profErr) {
+    return { ok: false, status: 500, error: `Failed to verify user profile: ${profErr.message}` };
+  }
+
+  const role = ['customer', 'hotel_owner', 'admin'].includes(profile?.role)
+    ? profile.role
+    : 'customer';
+  const name =
+    profile?.full_name ||
+    userRes.user.user_metadata?.full_name ||
+    userRes.user.user_metadata?.name ||
+    (userRes.user.email ? userRes.user.email.split('@')[0] : 'Traveller');
+  const phone = profile?.phone || userRes.user.user_metadata?.phone || '';
+
+  return {
+    ok: true,
+    user: {
+      id: userRes.user.id,
+      email: userRes.user.email || '',
+      name,
+      phone,
+      phoneVerified: Boolean(userRes.user.email_confirmed_at || userRes.user.phone_confirmed_at),
+      role,
+    },
+    profile: profile || { id: userRes.user.id, role, full_name: name, phone },
+  };
+}
+
+/**
  * Generates an honest checklist of missing or unconfirmed fields for admin review.
  */
 export function computeMissingChecklist(hotel, { rates = [], privateDetails = null, images = [] } = {}) {
@@ -114,13 +210,13 @@ export function computeMissingChecklist(hotel, { rates = [], privateDetails = nu
     items.push('No room rates configured');
   } else {
     if (rates.some(r => !r.basis_confirmed)) {
-      items.push('Rate basis (per-person per-night) is unconfirmed (`basis_confirmed = false`)');
+      items.push(HOTEL_PLAIN_DICTIONARY.basisUnconfirmed);
     }
     if (rates.some(r => r.includes_tax === null || r.includes_tax === undefined)) {
-      items.push('GST / tax inclusion status unknown (`includes_tax = null`)');
+      items.push(HOTEL_PLAIN_DICTIONARY.taxUnknown);
     }
     if (rates.some(r => !r.valid_from || !r.valid_to)) {
-      items.push('Rate validity dates (`valid_from` / `valid_to`) missing');
+      items.push(HOTEL_PLAIN_DICTIONARY.datesUnset);
     }
   }
 
@@ -132,7 +228,7 @@ export function computeMissingChecklist(hotel, { rates = [], privateDetails = nu
   }
 
   if (!privateDetails?.owner_phone && !privateDetails?.owner_whatsapp && !privateDetails?.owner_email) {
-    items.push('Owner contact details missing in `hotels_private`');
+    items.push(`${HOTEL_PLAIN_DICTIONARY.hotelsPrivateTitle}: contact phone or email missing`);
   }
   if (!privateDetails?.registration_no && !privateDetails?.gst_no) {
     items.push('Hotel registration / GST certificate number missing');
@@ -144,7 +240,7 @@ export function computeMissingChecklist(hotel, { rates = [], privateDetails = nu
   return items;
 }
 
-async function signImages(supabase, images) {
+export async function signImages(supabase, images) {
   const list = Array.isArray(images) ? images : [];
   if (list.length === 0) return [];
 
@@ -163,7 +259,7 @@ async function signImages(supabase, images) {
   return signed;
 }
 
-async function writeAuditLog(supabase, { actorId, action, entity, entityId = null, diff = null }) {
+export async function writeAuditLog(supabase, { actorId, action, entity, entityId = null, diff = null }) {
   try {
     await supabase.from('audit_log').insert({
       actor: actorId || null,
@@ -193,7 +289,7 @@ export async function listPublicHotels({ destination } = {}) {
     .order('name', { ascending: true });
 
   if (destination && destination.trim()) {
-    query = query.eq('destination', destination.trim().toLowerCase());
+    query = query.ilike('destination', destination.trim().toLowerCase());
   }
 
   const { data: hotelRows, error: hotelErr } = await query;
@@ -357,14 +453,21 @@ export async function adminListHotels({ destination, status, search } = {}) {
     hQuery = hQuery.eq('status', status);
   }
 
-  const [{ data: hotels, error: hErr }, { data: allRates }, { data: allPrivate }, { data: allImages }, { data: rateChanges }] =
-    await Promise.all([
-      hQuery,
-      supabase.from('hotel_rates').select('*').order('persons', { ascending: true }),
-      supabase.from('hotels_private').select('*'),
-      supabase.from('hotel_images').select('*').order('sort_order', { ascending: true }),
-      supabase.from('hotel_rate_changes').select('*').order('created_at', { ascending: false }).limit(100),
-    ]);
+  const [
+    { data: hotels, error: hErr },
+    { data: allRates },
+    { data: allPrivate },
+    { data: allImages },
+    { data: rateChanges },
+    { data: auditRows },
+  ] = await Promise.all([
+    hQuery,
+    supabase.from('hotel_rates').select('*').order('persons', { ascending: true }),
+    supabase.from('hotels_private').select('*'),
+    supabase.from('hotel_images').select('*').order('sort_order', { ascending: true }),
+    supabase.from('hotel_rate_changes').select('*').order('created_at', { ascending: false }).limit(100),
+    supabase.from('audit_log').select('*').order('at', { ascending: false }).limit(200),
+  ]);
 
   if (hErr) {
     return { ok: false, status: 500, error: hErr.message };
@@ -391,16 +494,30 @@ export async function adminListHotels({ destination, status, search } = {}) {
     imagesMap.set(img.hotel_id, arr);
   }
 
+  const auditMap = new Map();
+  for (const log of auditRows || []) {
+    const targetHotelId =
+      log.entity === 'hotels' ? log.entity_id : log.diff?.hotelId || null;
+    if (targetHotelId) {
+      const arr = auditMap.get(targetHotelId) || [];
+      arr.push(log);
+      auditMap.set(targetHotelId, arr);
+    }
+  }
+
   let enriched = (hotels || []).map(h => {
     const rates = ratesMap.get(h.id) || [];
     const privateDetails = privateMap.get(h.id) || null;
     const images = imagesMap.get(h.id) || [];
+    const readiness = evaluateHotelReadiness(h, { rates, privateDetails, images });
     return {
       ...h,
       rates,
       privateDetails,
       images,
       missingChecklist: computeMissingChecklist(h, { rates, privateDetails, images }),
+      readiness,
+      auditLogs: auditMap.get(h.id) || [],
     };
   });
 
@@ -433,7 +550,7 @@ export async function adminListHotels({ destination, status, search } = {}) {
   };
 }
 
-function normalizeSlug(val) {
+export function normalizeSlug(val) {
   return String(val || '')
     .trim()
     .toLowerCase()
@@ -441,7 +558,7 @@ function normalizeSlug(val) {
     .replace(/^-+|-+$/g, '');
 }
 
-function sanitizeHotelPayload(body) {
+export function sanitizeHotelPayload(body) {
   const name = String(body.name || '').trim();
   const destination = String(body.destination || '').trim().toLowerCase();
   const slug = normalizeSlug(body.slug || name);
@@ -629,12 +746,40 @@ export async function adminUpdateHotel(adminUser, hotelId, body) {
   return { ok: true, hotel: updated };
 }
 
-export async function adminReviewHotel(adminUser, hotelId, { action, reason }) {
-  const supabase = getServiceSupabaseClient();
-  const { data: hotel } = await supabase.from('hotels').select('id, status').eq('id', hotelId).maybeSingle();
+export async function adminReviewHotel(
+  adminUser,
+  hotelId,
+  { action, reason, overrideReason },
+  { supabaseClient = null } = {}
+) {
+  const supabase = supabaseClient || getServiceSupabaseClient();
+  const { data: hotel } = await supabase.from('hotels').select('*').eq('id', hotelId).maybeSingle();
   if (!hotel) return { ok: false, status: 404, error: 'Hotel not found.' };
 
   if (action === 'approve') {
+    const [{ data: rates }, { data: privateDetails }, { data: images }] = await Promise.all([
+      supabase.from('hotel_rates').select('*').eq('hotel_id', hotelId),
+      supabase.from('hotels_private').select('*').eq('hotel_id', hotelId).maybeSingle(),
+      supabase.from('hotel_images').select('*').eq('hotel_id', hotelId),
+    ]);
+
+    const readiness = evaluateHotelReadiness(hotel, {
+      rates: rates || [],
+      privateDetails: privateDetails || null,
+      images: images || [],
+    });
+
+    const cleanOverride = String(overrideReason || '').trim();
+
+    // Enforce the readiness gate for hotels approved from now on (unless admin supplies a typed override reason)
+    if (!readiness.canGoLive && !cleanOverride) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Cannot publish live until required items are complete (${readiness.missingGoLiveLabels.join('; ')}). Complete them or enter a typed reason to Approve anyway.`,
+      };
+    }
+
     const { error } = await supabase
       .from('hotels')
       .update({
@@ -648,12 +793,22 @@ export async function adminReviewHotel(adminUser, hotelId, { action, reason }) {
 
     await writeAuditLog(supabase, {
       actorId: adminUser.id,
-      action: 'hotel_approved',
+      action: cleanOverride && !readiness.canGoLive ? 'hotel_approved_override' : 'hotel_approved',
       entity: 'hotels',
       entityId: hotelId,
-      diff: { from: hotel.status, to: 'approved' },
+      diff: {
+        from: hotel.status,
+        to: 'approved',
+        ...(cleanOverride && !readiness.canGoLive
+          ? { overrideReason: cleanOverride, missingRequired: readiness.missingGoLiveLabels }
+          : {}),
+      },
     });
-    return { ok: true, status: 'approved' };
+    return {
+      ok: true,
+      status: 'approved',
+      overrideUsed: Boolean(cleanOverride && !readiness.canGoLive),
+    };
   }
 
   if (action === 'reject') {
@@ -831,12 +986,11 @@ export async function adminResolveRateChange(adminUser, changeId, { decision }) 
   return { ok: false, status: 400, error: 'Decision must be "approve" or "reject".' };
 }
 
-export async function adminUploadHotelImage(adminUser, hotelId, body) {
-  const supabase = getServiceSupabaseClient();
-  const { data: hotel } = await supabase.from('hotels').select('id').eq('id', hotelId).maybeSingle();
-  if (!hotel) return { ok: false, status: 404, error: 'Hotel not found.' };
-
-  const base64Raw = String(body.base64Data || '').replace(/^data:[^;]+;base64,/, '');
+export async function uploadAndInsertHotelImage({ supabase, hotelId, actorId, body, forcePending = false }) {
+  const base64Raw = String(body?.base64Data || '').replace(/^data:[^;]+;base64,/, '');
+  if (!base64Raw) {
+    return { ok: false, status: 400, error: 'Image file data is empty.' };
+  }
   const buffer = Buffer.from(base64Raw, 'base64');
 
   const prepared = sanitizeAndPrepareHotelImage({ buffer, hotelId });
@@ -844,12 +998,24 @@ export async function adminUploadHotelImage(adminUser, hotelId, body) {
     return { ok: false, status: prepared.status, error: prepared.error };
   }
 
-  const { error: uploadErr } = await supabase.storage
+  let { error: uploadErr } = await supabase.storage
     .from('hotel-photos')
     .upload(prepared.storagePath, prepared.buffer, {
       contentType: prepared.contentType,
       upsert: false,
     });
+
+  // Self-heal if Supabase bucket wasn't created yet
+  if (uploadErr && /bucket/i.test(uploadErr.message || '')) {
+    await supabase.storage.createBucket('hotel-photos', { public: false }).catch(() => {});
+    const retry = await supabase.storage
+      .from('hotel-photos')
+      .upload(prepared.storagePath, prepared.buffer, {
+        contentType: prepared.contentType,
+        upsert: false,
+      });
+    uploadErr = retry.error;
+  }
 
   if (uploadErr) {
     return { ok: false, status: 500, error: `Storage upload failed: ${uploadErr.message}` };
@@ -859,7 +1025,7 @@ export async function adminUploadHotelImage(adminUser, hotelId, body) {
   const category = validCategories.includes(body.category) ? body.category : 'room';
   const source = ['aadiyatra-team', 'hotel-provided', 'demo'].includes(body.source)
     ? body.source
-    : 'aadiyatra-team';
+    : 'hotel-provided';
 
   const { data: existingImgs } = await supabase
     .from('hotel_images')
@@ -881,7 +1047,7 @@ export async function adminUploadHotelImage(adminUser, hotelId, body) {
       source,
       taken_on: body.taken_on || null,
       sort_order: nextOrder,
-      status: body.autoApprove === true ? 'approved' : 'pending',
+      status: !forcePending && body.autoApprove === true ? 'approved' : 'pending',
     })
     .select('*')
     .single();
@@ -891,7 +1057,7 @@ export async function adminUploadHotelImage(adminUser, hotelId, body) {
   }
 
   await writeAuditLog(supabase, {
-    actorId: adminUser.id,
+    actorId: actorId || null,
     action: 'hotel_image_uploaded',
     entity: 'hotel_images',
     entityId: inserted.id,
@@ -900,6 +1066,322 @@ export async function adminUploadHotelImage(adminUser, hotelId, body) {
 
   const [signed] = await signImages(supabase, [inserted]);
   return { ok: true, image: signed };
+}
+
+export async function adminUploadHotelImage(adminUser, hotelId, body) {
+  const supabase = getServiceSupabaseClient();
+  const { data: hotel } = await supabase.from('hotels').select('id').eq('id', hotelId).maybeSingle();
+  if (!hotel) return { ok: false, status: 404, error: 'Hotel not found.' };
+
+  return uploadAndInsertHotelImage({
+    supabase,
+    hotelId,
+    actorId: adminUser.id,
+    body: { ...body, source: body.source || 'aadiyatra-team' },
+    forcePending: false,
+  });
+}
+
+/**
+ * Authenticated Hotel Owner Submission ("Submit your hotel to add in packages").
+ * Always writes `status = 'pending_review'`, links `hotel_members`, keeps verification flags false, and attaches pending photos.
+ */
+export async function submitOwnerHotel(ownerUser, body) {
+  const supabase = getServiceSupabaseClient();
+  if (!supabase) {
+    return { ok: false, status: 503, error: 'Hotel database is not configured on the server.' };
+  }
+
+  const name = String(body?.name || '').trim();
+  const destination = String(body?.destination || '').trim().toLowerCase();
+  const ownerName = String(body?.privateDetails?.owner_name || body?.ownerName || '').trim();
+  const ownerPhone = String(body?.privateDetails?.owner_phone || body?.ownerPhone || '').trim();
+  const ownerWhatsapp = String(body?.privateDetails?.owner_whatsapp || ownerPhone).trim();
+  const ownerEmail = String(body?.privateDetails?.owner_email || body?.ownerEmail || ownerUser.email || '').trim();
+
+  if (!name || name.length < 3) {
+    return { ok: false, status: 400, error: 'Please enter the hotel / property name (min 3 characters).' };
+  }
+  if (!destination) {
+    return { ok: false, status: 400, error: 'Please choose a destination (e.g. Manali, Shimla, Dharamshala).' };
+  }
+  if (!ownerName || ownerPhone.replace(/\D/g, '').length < 8) {
+    return { ok: false, status: 400, error: 'Contact person name and a valid 10-digit phone number are required.' };
+  }
+
+  const baseSlug = normalizeSlug(name);
+  let uniqueSlug = baseSlug || `hotel-${Date.now().toString(36)}`;
+  const { data: slugTaken } = await supabase
+    .from('hotels')
+    .select('id')
+    .eq('slug', uniqueSlug)
+    .maybeSingle();
+  if (slugTaken) {
+    uniqueSlug = `${uniqueSlug}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  const sanitized = sanitizeHotelPayload({
+    ...body,
+    slug: uniqueSlug,
+    star_verified: false,
+    verified_by_team: false,
+    verified_on: null,
+    source: 'owner',
+  });
+
+  const { data: created, error: createErr } = await supabase
+    .from('hotels')
+    .insert({
+      ...sanitized,
+      slug: uniqueSlug,
+      star_verified: false,
+      verified_by_team: false,
+      verified_on: null,
+      source: 'owner',
+      status: 'pending_review',
+    })
+    .select('*')
+    .single();
+
+  if (createErr) {
+    return { ok: false, status: 400, error: createErr.message };
+  }
+
+  // Link this hotel strictly to the signed-in owner account
+  await supabase.from('hotel_members').upsert({
+    hotel_id: created.id,
+    user_id: ownerUser.id,
+  });
+
+  await supabase.from('hotels_private').upsert({
+    hotel_id: created.id,
+    owner_name: ownerName,
+    owner_phone: ownerPhone,
+    owner_whatsapp: ownerWhatsapp || ownerPhone,
+    owner_email: ownerEmail || null,
+    gst_no: body?.privateDetails?.gst_no ? String(body.privateDetails.gst_no).trim() : null,
+    registration_no: body?.privateDetails?.registration_no
+      ? String(body.privateDetails.registration_no).trim()
+      : null,
+    notes_internal: body?.privateDetails?.notes_internal
+      ? String(body.privateDetails.notes_internal).trim()
+      : `Submitted by partner (${ownerUser.email || ownerUser.id}).`,
+  });
+
+  if (Array.isArray(body?.rates)) {
+    for (const r of body.rates.slice(0, 12)) {
+      const persons = Number(r.persons);
+      const rate = Number(r.rate_per_person);
+      const rooms = Number(r.rooms) || 1;
+      if (Number.isInteger(persons) && persons > 0 && Number.isFinite(rate) && rate > 0) {
+        await supabase.from('hotel_rates').upsert(
+          {
+            hotel_id: created.id,
+            occupancy_label: String(r.occupancy_label || `${rooms} Room - ${persons} Persons`),
+            rooms,
+            persons,
+            rate_per_person: rate,
+            basis: String(r.basis || 'per_person_per_night'),
+            basis_confirmed: false,
+            includes_tax:
+              r.includes_tax === null || r.includes_tax === undefined ? null : Boolean(r.includes_tax),
+            season: ['standard', 'peak', 'off'].includes(r.season) ? r.season : 'standard',
+          },
+          { onConflict: 'hotel_id,rooms,persons,season' }
+        );
+      }
+    }
+  }
+
+  let uploadedImagesCount = 0;
+  const imageErrors = [];
+  if (Array.isArray(body?.images)) {
+    for (const img of body.images.slice(0, 6)) {
+      const imgRes = await uploadAndInsertHotelImage({
+        supabase,
+        hotelId: created.id,
+        actorId: ownerUser.id,
+        body: { ...img, source: 'hotel-provided' },
+        forcePending: true,
+      });
+      if (imgRes.ok) {
+        uploadedImagesCount += 1;
+      } else if (imgRes.error) {
+        imageErrors.push(imgRes.error);
+      }
+    }
+  }
+
+  await writeAuditLog(supabase, {
+    actorId: ownerUser.id,
+    action: 'hotel_owner_submitted',
+    entity: 'hotels',
+    entityId: created.id,
+    diff: {
+      slug: created.slug,
+      destination: created.destination,
+      ownerEmail: ownerUser.email,
+      uploadedImagesCount,
+    },
+  });
+
+  if (isGmailConfigured()) {
+    await sendEmail({
+      to: getAdminAlertEmail(),
+      subject: `Partner Hotel Pending Review: ${created.name} (${created.destination})`,
+      html: `<p>An approved Hotel Partner (${ownerUser.email}) submitted a property for review in <strong>/admin</strong>:</p>
+        <ul>
+          <li><strong>Property:</strong> ${created.name}</li>
+          <li><strong>Destination:</strong> ${created.destination}${created.area ? ` (${created.area})` : ''}</li>
+          <li><strong>Contact:</strong> ${ownerName} (${ownerPhone})</li>
+          <li><strong>Photos uploaded:</strong> ${uploadedImagesCount}</li>
+        </ul>`,
+    }).catch(() => {});
+  }
+
+  return {
+    ok: true,
+    hotel: {
+      id: created.id,
+      slug: created.slug,
+      name: created.name,
+      destination: created.destination,
+      status: created.status,
+      uploadedImagesCount,
+      imageErrors,
+    },
+  };
+}
+
+export async function listOwnerSubmittedHotels(ownerUser) {
+  const supabase = getServiceSupabaseClient();
+  if (!supabase) return { ok: false, status: 503, error: 'Database not configured.' };
+
+  const { data: links, error: linkErr } = await supabase
+    .from('hotel_members')
+    .select('hotel_id')
+    .eq('user_id', ownerUser.id);
+
+  if (linkErr) return { ok: false, status: 500, error: linkErr.message };
+  const hotelIds = (links || []).map(l => l.hotel_id).filter(Boolean);
+  if (hotelIds.length === 0) return { ok: true, hotels: [] };
+
+  const { data: rows, error } = await supabase
+    .from('hotels')
+    .select('id, slug, name, destination, area, status, review_note, approved_at, created_at')
+    .in('id', hotelIds)
+    .order('created_at', { ascending: false });
+
+  if (error) return { ok: false, status: 500, error: error.message };
+  return { ok: true, hotels: rows || [] };
+}
+
+export async function adminListHotelOwners() {
+  const supabase = getServiceSupabaseClient();
+  if (!supabase) return { ok: false, status: 503, error: 'Database not configured.' };
+
+  const { data: profs, error } = await supabase
+    .from('profiles')
+    .select('id, role, full_name, phone, created_at')
+    .eq('role', 'hotel_owner')
+    .order('created_at', { ascending: false });
+
+  if (error) return { ok: false, status: 500, error: error.message };
+
+  const { data: links } = await supabase.from('hotel_members').select('hotel_id, user_id');
+  const { data: hotelsList } = await supabase.from('hotels').select('id, name, destination');
+  const hotelMap = new Map((hotelsList || []).map(h => [h.id, h]));
+
+  const { data: usersPage } = await supabase.auth.admin.listUsers({ perPage: 200 });
+  const emailById = new Map((usersPage?.users || []).map(u => [u.id, u.email]));
+
+  const owners = (profs || []).map(p => ({
+    id: p.id,
+    email: emailById.get(p.id) || '(email unknown)',
+    full_name: p.full_name,
+    phone: p.phone,
+    created_at: p.created_at,
+    hotels: (links || [])
+      .filter(l => l.user_id === p.id)
+      .map(l => hotelMap.get(l.hotel_id))
+      .filter(Boolean),
+  }));
+
+  return { ok: true, owners };
+}
+
+export async function adminCreateOrInviteHotelOwner(adminUser, body) {
+  const supabase = getServiceSupabaseClient();
+  if (!supabase) return { ok: false, status: 503, error: 'Database not configured.' };
+
+  const email = String(body?.email || '').trim().toLowerCase();
+  const password = String(body?.password || '');
+  const fullName = String(body?.fullName || '').trim();
+  const hotelId = body?.hotelId ? String(body.hotelId).trim() : null;
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, status: 400, error: 'Valid hotel partner email is required.' };
+  }
+  if (!password || password.length < 8) {
+    return { ok: false, status: 400, error: 'Temporary partner password must be at least 8 characters.' };
+  }
+
+  let targetUserId = null;
+  const { data: createdUser, error: createErr } = await supabase.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: fullName ? { full_name: fullName } : undefined,
+  });
+
+  if (createErr) {
+    // Check if user already exists; if so update password & link role safely
+    const { data: listRes } = await supabase.auth.admin.listUsers({ perPage: 200 });
+    const existing = (listRes?.users || []).find(u => (u.email || '').toLowerCase() === email);
+    if (!existing) {
+      return { ok: false, status: 400, error: createErr.message };
+    }
+    targetUserId = existing.id;
+    await supabase.auth.admin.updateUserById(targetUserId, { password, email_confirm: true });
+  } else {
+    targetUserId = createdUser.user.id;
+  }
+
+  // Never downgrade an existing admin
+  const { data: curProf } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', targetUserId)
+    .maybeSingle();
+
+  const nextRole = curProf?.role === 'admin' ? 'admin' : 'hotel_owner';
+  const { error: profErr } = await supabase.from('profiles').upsert({
+    id: targetUserId,
+    role: nextRole,
+    full_name: fullName || null,
+  });
+
+  if (profErr) return { ok: false, status: 500, error: profErr.message };
+
+  if (hotelId) {
+    await supabase.from('hotel_members').upsert({
+      hotel_id: hotelId,
+      user_id: targetUserId,
+    });
+  }
+
+  await writeAuditLog(supabase, {
+    actorId: adminUser.id,
+    action: 'hotel_owner_onboarded',
+    entity: 'profiles',
+    entityId: targetUserId,
+    diff: { email, role: nextRole, hotelId },
+  });
+
+  return {
+    ok: true,
+    owner: { id: targetUserId, email, role: nextRole, full_name: fullName || null },
+  };
 }
 
 export async function adminUpdateOrModerateImage(adminUser, hotelId, imageId, body) {

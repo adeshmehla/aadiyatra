@@ -6,8 +6,29 @@ import { fileURLToPath } from 'node:url';
 
 import { computeServerHotelPrice, HOTEL_MARKUP_RATE } from '../server/hotels/priceEngine.js';
 import { detectImageType, MAX_HOTEL_IMAGE_BYTES, sanitizeAndPrepareHotelImage } from '../server/hotels/imageSecurity.js';
-import { verifySupabaseAdmin } from '../server/hotels/store.js';
+import {
+  adminReviewHotel,
+  computeMissingChecklist,
+  verifySupabaseAdmin,
+  verifySupabaseHotelOwner,
+  verifySupabaseUser,
+} from '../server/hotels/store.js';
+import {
+  createCabBooking,
+  createSessionToken,
+  getBookingByIdForActor,
+  handleCustomerBookingAction,
+} from '../server/cabs/store.js';
+import { evaluateHotelReadiness } from '../server/hotels/readinessConfig.js';
+import {
+  applyAsPartner,
+  invitePartnerFromApplication,
+  resetPartnerApplyRateLimits,
+} from '../server/hotels/partnersStore.js';
+import { PARTNER_REPLY_WINDOW } from '../server/hotels/partnerConfig.js';
 import { handleHotelsRoute } from '../server/hotels/router.js';
+import { handleCabAndAuthRoute } from '../server/cabs/router.js';
+import { createIpRateLimiter, resetAllRateLimiters } from '../server/security/rateLimit.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -261,6 +282,64 @@ test('verifySupabaseAdmin and /api/admin/hotels reject missing tokens and non-ad
   );
   assert.equal(adminAttempt.ok, true);
   assert.equal(adminAttempt.profile.role, 'admin');
+
+  const unauthCabAdmin = await handleCabAndAuthRoute({
+    method: 'GET',
+    url: '/api/admin/cabs/package-inquiries',
+    headers: {},
+    body: null,
+  });
+  assert.equal(unauthCabAdmin.status === 401 || unauthCabAdmin.status === 403, true);
+
+  const unauthHotelSubmit = await handleHotelsRoute({
+    method: 'POST',
+    url: '/api/hotels/submit',
+    headers: {},
+    body: { name: 'A', destination: 'manali' },
+  });
+  assert.equal(unauthHotelSubmit.status, 401);
+
+  const unauthOwnerList = await handleHotelsRoute({
+    method: 'GET',
+    url: '/api/hotels/owner/my-hotels',
+    headers: {},
+    body: null,
+  });
+  assert.equal(unauthOwnerList.status, 401);
+
+  const customerOwnerCheck = await verifySupabaseHotelOwner(
+    { authorization: 'Bearer valid-token' },
+    { supabaseClient: mockSupabaseForRole('customer') }
+  );
+  assert.equal(customerOwnerCheck.ok, false);
+  assert.equal(customerOwnerCheck.status, 403);
+
+  const hotelOwnerCheck = await verifySupabaseHotelOwner(
+    { authorization: 'Bearer valid-token' },
+    { supabaseClient: mockSupabaseForRole('hotel_owner') }
+  );
+  assert.equal(hotelOwnerCheck.ok, true);
+  assert.equal(hotelOwnerCheck.profile.role, 'hotel_owner');
+
+  // Legacy HMAC ay_session admin cookie MUST NEVER bypass verifySupabaseAdmin on /api/admin/cabs*
+  const legacyOpsToken = createSessionToken({
+    id: 'usr-admin-ops',
+    email: 'ops@example.com',
+    name: 'Legacy Ops',
+    phone: '+91 9999999999',
+    role: 'admin',
+  });
+  const legacyCabAdminAttempt = await handleCabAndAuthRoute({
+    method: 'GET',
+    url: '/api/admin/cabs/bookings',
+    headers: { cookie: `ay_session=${encodeURIComponent(legacyOpsToken)}` },
+    body: null,
+  });
+  assert.equal(
+    legacyCabAdminAttempt.status === 401 || legacyCabAdminAttempt.status === 503,
+    true,
+    `Expected 401 or 503 fail-closed status, got ${legacyCabAdminAttempt.status}`
+  );
 });
 
 // ── 4. SQL MIGRATION RLS & SECURITY VERIFICATION ──────────────────────────────
@@ -298,4 +377,894 @@ test('Supabase migration enforces RLS, hides supplier rates from public views, a
   assert.match(sql, /create trigger hotel_booking_requests_owner_guard/i);
   assert.match(sql, /insert into storage\.buckets \(id, name, public\)\s+values \('hotel-photos', 'hotel-photos', false\)/i);
   assert.match(sql, /grant select on public\.hotels_public, public\.hotel_images_public to anon, authenticated/i);
+});
+
+// ── 5. PHASE B: PUBLIC PARTNER APPLY, HONEYPOT, RATE LIMIT & INVITE FLOW ─────
+
+function createPartnerApplyMockSupabase({ existingRecentApp = false } = {}) {
+  const insertedApps = [];
+  const hotelsCreated = [];
+  const hotelsPrivateUpserted = [];
+  const profilesUpserted = [];
+  const membersUpserted = [];
+  const auditLogs = [];
+  const inviteCalls = [];
+
+  return {
+    insertedApps,
+    hotelsCreated,
+    hotelsPrivateUpserted,
+    profilesUpserted,
+    membersUpserted,
+    auditLogs,
+    inviteCalls,
+    auth: {
+      admin: {
+        async inviteUserByEmail(email, opts) {
+          inviteCalls.push({ email, opts });
+          return { data: { user: { id: 'owner-user-1', email } }, error: null };
+        },
+        async listUsers() {
+          return { data: { users: [] }, error: null };
+        },
+        async generateLink() {
+          return { data: { properties: { action_link: 'https://aadiyatra.in/partner' } }, error: null };
+        },
+      },
+    },
+    from(table) {
+      if (table === 'partner_applications') {
+        return {
+          _filters: {},
+          select() {
+            return this;
+          },
+          ilike(col, val) {
+            this._filters[col] = val;
+            return this;
+          },
+          gte() {
+            return this;
+          },
+          eq(col, val) {
+            this._filters[col] = val;
+            return this;
+          },
+          limit() {
+            return this;
+          },
+          async maybeSingle() {
+            if (existingRecentApp) {
+              return { data: { id: 'app-existing-1' }, error: null };
+            }
+            if (this._filters.id) {
+              const found = insertedApps.find(a => a.id === this._filters.id) || insertedApps[0];
+              return { data: found || null, error: null };
+            }
+            return { data: null, error: null };
+          },
+          insert(row) {
+            const saved = { id: `app-${insertedApps.length + 1}`, created_at: '2026-12-09T12:00:00Z', ...row };
+            insertedApps.push(saved);
+            return {
+              select() {
+                return {
+                  async single() {
+                    return { data: saved, error: null };
+                  },
+                };
+              },
+            };
+          },
+          update(patch) {
+            return {
+              eq(col, val) {
+                const idx = insertedApps.findIndex(a => a[col] === val);
+                if (idx >= 0) Object.assign(insertedApps[idx], patch);
+                return {
+                  select() {
+                    return {
+                      async single() {
+                        return { data: insertedApps[idx] || { id: val, ...patch }, error: null };
+                      },
+                    };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      if (table === 'hotels') {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return { data: null, error: null };
+                  },
+                };
+              },
+            };
+          },
+          insert(row) {
+            const saved = { id: `hotel-${hotelsCreated.length + 1}`, ...row };
+            hotelsCreated.push(saved);
+            return {
+              select() {
+                return {
+                  async single() {
+                    return { data: saved, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      if (table === 'hotels_private') {
+        return {
+          async upsert(row) {
+            hotelsPrivateUpserted.push(row);
+            return { data: row, error: null };
+          },
+        };
+      }
+      if (table === 'profiles') {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return { data: null, error: null };
+                  },
+                };
+              },
+            };
+          },
+          async upsert(row) {
+            profilesUpserted.push(row);
+            return { data: row, error: null };
+          },
+        };
+      }
+      if (table === 'hotel_members') {
+        return {
+          async upsert(row) {
+            membersUpserted.push(row);
+            return { data: row, error: null };
+          },
+        };
+      }
+      if (table === 'audit_log') {
+        return {
+          async insert(row) {
+            auditLogs.push(row);
+            return { data: row, error: null };
+          },
+        };
+      }
+      throw new Error(`Unexpected mock table: ${table}`);
+    },
+  };
+}
+
+test('Phase B: /api/partners/apply validates, ignores honeypot silently, rate-limits IPs, blocks duplicate spam, and never enumerates emails', async () => {
+  resetPartnerApplyRateLimits();
+
+  // 1. Valid submission succeeds (201), stores row, sends applicant confirmation with PARTNER_REPLY_WINDOW & admin email
+  const mockDb1 = createPartnerApplyMockSupabase();
+  const emailsSent1 = [];
+  const validRes = await applyAsPartner(
+    {
+      body: {
+        hotelName: 'Cedar View Retreat',
+        destination: 'manali',
+        area: 'Old Manali',
+        contactName: 'Vikram Negi',
+        phone: '+91 98160 12345',
+        email: 'owner.cedar@example.com',
+        message: '12 rooms available',
+      },
+      headers: { 'x-forwarded-for': '203.0.113.10' },
+      siteOrigin: 'https://aadiyatra.in',
+    },
+    {
+      supabaseClient: mockDb1,
+      sendEmailFn: async msg => {
+        emailsSent1.push(msg);
+      },
+      nowFn: () => 1_700_000_000_000,
+    }
+  );
+  assert.equal(validRes.status, 201);
+  assert.equal(validRes.payload.ok, true);
+  assert.equal(validRes.payload.replyWindow, PARTNER_REPLY_WINDOW);
+  assert.equal(mockDb1.insertedApps.length, 1);
+  assert.equal(mockDb1.insertedApps[0].phone, '+91 9816012345');
+  assert.equal(emailsSent1.length, 2);
+  assert.equal(emailsSent1[0].html.includes(PARTNER_REPLY_WINDOW), true);
+  assert.equal(/\[\[[A-Z0-9_]+\]\]/.test(emailsSent1[0].html), false);
+
+  // 2. Invalid Indian mobile returns 400
+  const badPhoneRes = await applyAsPartner(
+    {
+      body: {
+        hotelName: 'Pine Crest Stay',
+        destination: 'shimla',
+        contactName: 'Anita Verma',
+        phone: '12345',
+        email: 'anita@example.com',
+      },
+      headers: { 'x-forwarded-for': '203.0.113.11' },
+    },
+    { supabaseClient: mockDb1, nowFn: () => 1_700_000_001_000 }
+  );
+  assert.equal(badPhoneRes.status, 400);
+
+  // 3. Honeypot submissions are silently ignored (200 OK, zero DB rows, zero emails)
+  const hpEmails = [];
+  const hpRes = await applyAsPartner(
+    {
+      body: {
+        hotelName: 'Bot Spam Resort',
+        destination: 'manali',
+        contactName: 'Spam Bot',
+        phone: '9816012345',
+        email: 'bot@example.com',
+        website: 'https://spam-link.example',
+      },
+      headers: { 'x-forwarded-for': '203.0.113.12' },
+    },
+    {
+      supabaseClient: mockDb1,
+      sendEmailFn: async msg => {
+        hpEmails.push(msg);
+      },
+      nowFn: () => 1_700_000_002_000,
+    }
+  );
+  assert.equal(hpRes.status, 200);
+  assert.equal(hpRes.payload.ok, true);
+  assert.equal(mockDb1.insertedApps.length, 1); // unchanged
+  assert.equal(hpEmails.length, 0);
+
+  // 4. Duplicate email spam from a DIFFERENT IP is blocked (429) WITHOUT revealing whether the email exists
+  const dupEmailRes = await applyAsPartner(
+    {
+      body: {
+        hotelName: 'Cedar View Duplicate',
+        destination: 'manali',
+        contactName: 'Vikram Negi',
+        phone: '9816012345',
+        email: 'OWNER.CEDAR@example.com',
+      },
+      headers: { 'x-forwarded-for': '198.51.100.44' },
+    },
+    { supabaseClient: mockDb1, nowFn: () => 1_700_000_005_000 }
+  );
+  assert.equal(dupEmailRes.status, 429);
+  assert.equal(
+    /already exist|already registered|account found|email taken|in database/i.test(dupEmailRes.payload.error),
+    false,
+    'Error message must never enumerate existing email'
+  );
+
+  // 5. DB-backed recent duplicate check from fresh process memory also returns the exact non-enumerating cooldown error
+  resetPartnerApplyRateLimits();
+  const mockDbExisting = createPartnerApplyMockSupabase({ existingRecentApp: true });
+  const dbDupRes = await applyAsPartner(
+    {
+      body: {
+        hotelName: 'Existing Email Check',
+        destination: 'manali',
+        contactName: 'Test Owner',
+        phone: '9816099999',
+        email: 'existing@example.com',
+      },
+      headers: { 'x-forwarded-for': '198.51.100.77' },
+    },
+    { supabaseClient: mockDbExisting, nowFn: () => 1_700_000_010_000 }
+  );
+  assert.equal(dbDupRes.status, 429);
+  assert.equal(dbDupRes.payload.error, dupEmailRes.payload.error);
+
+  // 6. Per-IP sliding-window rate limit triggers 429 after max requests (even across invalid attempts)
+  resetPartnerApplyRateLimits();
+  const mockDbRate = createPartnerApplyMockSupabase();
+  for (let i = 0; i < 5; i++) {
+    await applyAsPartner(
+      {
+        body: { hotelName: 'x', destination: 'manali', contactName: 'A', phone: '123', email: 'bad' },
+        headers: { 'x-forwarded-for': '192.0.2.55' },
+      },
+      { supabaseClient: mockDbRate, nowFn: () => 1_700_000_020_000 + i }
+    );
+  }
+  const sixthHit = await applyAsPartner(
+    {
+      body: {
+        hotelName: 'Sixth Hotel Attempt',
+        destination: 'manali',
+        contactName: 'Honest Owner',
+        phone: '9816011111',
+        email: 'honest@example.com',
+      },
+      headers: { 'x-forwarded-for': '192.0.2.55' },
+    },
+    { supabaseClient: mockDbRate, nowFn: () => 1_700_000_020_100 }
+  );
+  assert.equal(sixthHit.status, 429);
+});
+
+test('Phase B: invitePartnerFromApplication creates draft shell, assigns hotel_owner + hotel_members, invites to /partner, and logs audit', async () => {
+  const mockDb = createPartnerApplyMockSupabase();
+  mockDb.insertedApps.push({
+    id: 'app-99',
+    hotel_name: 'Deodar Haven',
+    destination: 'manali',
+    area: 'Vashisht',
+    contact_name: 'Suresh Thakur',
+    phone: '+91 9816054321',
+    email: 'deodar@example.com',
+    message: 'Boutique stay',
+    status: 'new',
+  });
+
+  const emails = [];
+  const res = await invitePartnerFromApplication(
+    { id: 'admin-1' },
+    'app-99',
+    { siteOrigin: 'https://aadiyatra.in' },
+    {
+      supabaseClient: mockDb,
+      sendEmailFn: async msg => {
+        emails.push(msg);
+      },
+    }
+  );
+
+  assert.equal(res.ok, true);
+  assert.equal(mockDb.hotelsCreated.length, 1);
+  assert.equal(mockDb.hotelsCreated[0].status, 'draft');
+  assert.equal(mockDb.hotelsCreated[0].source, 'owner');
+  assert.equal(mockDb.inviteCalls[0].email, 'deodar@example.com');
+  assert.equal(mockDb.inviteCalls[0].opts.redirectTo, 'https://aadiyatra.in/partner');
+  assert.equal(mockDb.profilesUpserted[0].role, 'hotel_owner');
+  assert.equal(mockDb.membersUpserted[0].user_id, 'owner-user-1');
+  assert.equal(mockDb.insertedApps[0].status, 'invited');
+  assert.equal(mockDb.auditLogs[0].action, 'partner_application_invited');
+  assert.equal(emails.length, 1);
+  assert.equal(emails[0].html.includes('/partner'), true);
+});
+
+test('Phase B: owner portal routes reject unauthenticated callers and customer tokens, and partner_applications RLS blocks anon', async () => {
+  const anonGet = await handleHotelsRoute({
+    method: 'GET',
+    url: '/api/hotels/owner/my-hotels',
+    headers: {},
+    body: null,
+  });
+  assert.equal(anonGet.status === 401 || anonGet.status === 503, true);
+
+  const anonApps = await handleHotelsRoute({
+    method: 'GET',
+    url: '/api/admin/hotels/applications',
+    headers: {},
+    body: null,
+  });
+  assert.equal(anonApps.status === 401 || anonApps.status === 503, true);
+
+  const partnerSql = fs.readFileSync(
+    path.join(ROOT, 'supabase/migrations/20261209175500_partners_flow.sql'),
+    'utf8'
+  );
+  assert.match(partnerSql, /alter table public\.partner_applications enable row level security/i);
+  assert.equal(/\bto\s+anon\b/i.test(partnerSql), false, 'partner_applications must grant zero policies to anon');
+});
+
+// ── 6. PHASE C: ADMIN READINESS GATE, PLAIN LANGUAGE & INQUIRY PIPELINE AUTH ─
+
+function createReadinessReviewMockSupabase({ hotel, rates = [], privateDetails = null, images = [] }) {
+  const auditLogs = [];
+  const hotelRow = { ...hotel };
+
+  return {
+    auditLogs,
+    hotelRow,
+    from(table) {
+      if (table === 'hotels') {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return { data: hotelRow, error: null };
+                  },
+                };
+              },
+            };
+          },
+          update(patch) {
+            return {
+              async eq() {
+                Object.assign(hotelRow, patch);
+                return { error: null };
+              },
+            };
+          },
+        };
+      }
+      if (table === 'hotel_rates') {
+        return {
+          select() {
+            return {
+              async eq() {
+                return { data: rates, error: null };
+              },
+            };
+          },
+        };
+      }
+      if (table === 'hotels_private') {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return { data: privateDetails, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      if (table === 'hotel_images') {
+        return {
+          select() {
+            return {
+              async eq() {
+                return { data: images, error: null };
+              },
+            };
+          },
+        };
+      }
+      if (table === 'audit_log') {
+        return {
+          async insert(row) {
+            auditLogs.push(row);
+            return { error: null };
+          },
+        };
+      }
+      throw new Error(`Unexpected table in readiness mock: ${table}`);
+    },
+  };
+}
+
+test('Phase C: readiness gate blocks new approval when required items are missing unless admin supplies typed overrideReason logged to audit_log', async () => {
+  const incompleteDraft = {
+    id: 'hotel-draft-1',
+    name: 'Cedar Mist Cottage',
+    destination: 'manali',
+    area: '',
+    address: '',
+    location_note: '',
+    meal_plan_label: '',
+    meal_plans: [],
+    status: 'pending_review',
+  };
+
+  // 1. Missing required items -> approval blocked (400)
+  const dbBlocked = createReadinessReviewMockSupabase({
+    hotel: incompleteDraft,
+    images: [{ id: 'img-1', status: 'approved' }], // < 3 approved photos
+  });
+  const blockedRes = await adminReviewHotel(
+    { id: 'admin-1' },
+    incompleteDraft.id,
+    { action: 'approve' },
+    { supabaseClient: dbBlocked }
+  );
+  assert.equal(blockedRes.ok, false);
+  assert.equal(blockedRes.status, 400);
+  assert.equal(dbBlocked.hotelRow.status, 'pending_review');
+
+  // 2. Typed override reason allows approval AND logs hotel_approved_override + overrideReason in audit_log
+  const overrideRes = await adminReviewHotel(
+    { id: 'admin-1' },
+    incompleteDraft.id,
+    { action: 'approve', overrideReason: 'Verified via WhatsApp video call; photos arriving tomorrow' },
+    { supabaseClient: dbBlocked }
+  );
+  assert.equal(overrideRes.ok, true);
+  assert.equal(overrideRes.overrideUsed, true);
+  assert.equal(dbBlocked.hotelRow.status, 'approved');
+  assert.equal(dbBlocked.auditLogs[0].action, 'hotel_approved_override');
+  assert.equal(
+    dbBlocked.auditLogs[0].diff.overrideReason,
+    'Verified via WhatsApp video call; photos arriving tomorrow'
+  );
+  assert.equal(Array.isArray(dbBlocked.auditLogs[0].diff.missingRequired), true);
+
+  // 3. Complete required items approve cleanly without override
+  const completeDraft = {
+    id: 'hotel-complete-1',
+    name: 'Himalayan Pine View',
+    destination: 'manali',
+    area: 'Nehru Kund',
+    address: 'Nehru Kund, Manali',
+    location_note: '6 km from Mall Road',
+    meal_plan_label: 'Breakfast & Dinner',
+    meal_plans: ['breakfast', 'dinner'],
+    status: 'pending_review',
+  };
+  const dbReady = createReadinessReviewMockSupabase({
+    hotel: completeDraft,
+    images: [
+      { id: '1', status: 'approved' },
+      { id: '2', status: 'approved' },
+      { id: '3', status: 'approved' },
+    ],
+  });
+  const readyRes = await adminReviewHotel(
+    { id: 'admin-1' },
+    completeDraft.id,
+    { action: 'approve' },
+    { supabaseClient: dbReady }
+  );
+  assert.equal(readyRes.ok, true);
+  assert.equal(readyRes.overrideUsed, false);
+  assert.equal(dbReady.hotelRow.status, 'approved');
+  assert.equal(dbReady.auditLogs[0].action, 'hotel_approved');
+});
+
+test('Phase C: plain-language checklist never exposes raw DB column names, existing Live Manali stay shows Details missing cleanly, and inquiry PATCH requires admin', async () => {
+  const checklist = computeMissingChecklist(
+    {
+      ...KOTHI_PARADISE,
+      area: 'Rohtang Road',
+      address: '',
+      location_note: 'approx. 12 km',
+      amenities: [],
+      notes: [],
+      verified_by_team: false,
+      star_claim: '3 Star',
+      star_verified: false,
+    },
+    { rates: KOTHI_RATES, privateDetails: null, images: [] }
+  );
+  const joined = checklist.join(' | ');
+  assert.equal(/hotels_private|basis_confirmed|includes_tax|valid_from|valid_to/.test(joined), false);
+
+  const readiness = evaluateHotelReadiness(KOTHI_PARADISE, {
+    rates: KOTHI_RATES,
+    privateDetails: null,
+    images: [],
+  });
+  assert.equal(readiness.canGoLive, false);
+  assert.equal(readiness.isComplete, false);
+  assert.equal(KOTHI_PARADISE.status, 'approved'); // Remains Live
+
+  const unauthInquiryPatch = await handleCabAndAuthRoute({
+    method: 'PATCH',
+    url: '/api/admin/cabs/package-inquiries/inq-1',
+    headers: {},
+    body: { status: 'contacted', adminNotes: 'Called customer' },
+  });
+  assert.equal(unauthInquiryPatch.status === 401 || unauthInquiryPatch.status === 503, true);
+});
+
+// ── 7. PHASE D: UNIFIED SUPABASE AUTH, CAB IDEMPOTENCY, IDOR & ROLE ISOLATION ─
+
+function createCabBookingMockSupabase() {
+  const rows = [];
+  const notifications = [];
+
+  return {
+    rows,
+    notifications,
+    from(table) {
+      if (table === 'aadi_config') {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return { data: { id: 'cab_ops_config', min_advance_hours: 12 }, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      if (table === 'aadi_cab_bookings') {
+        return {
+          _customerId: null,
+          _idemKey: null,
+          _orExpr: null,
+          select() {
+            return this;
+          },
+          eq(col, val) {
+            if (col === 'customer_id') this._customerId = val;
+            if (col === 'idempotency_key') this._idemKey = val;
+            return this;
+          },
+          or(expr) {
+            this._orExpr = expr;
+            return this;
+          },
+          async maybeSingle() {
+            if (this._customerId && this._idemKey) {
+              const found = rows.find(
+                r => r.customer_id === this._customerId && r.idempotency_key === this._idemKey
+              );
+              return { data: found || null, error: null };
+            }
+            if (this._orExpr) {
+              const found = rows.find(
+                r => this._orExpr.includes(r.id) || this._orExpr.includes(r.reference_id)
+              );
+              return { data: found || null, error: null };
+            }
+            return { data: null, error: null };
+          },
+          async insert(row) {
+            rows.push(row);
+            return { error: null };
+          },
+        };
+      }
+      if (table === 'aadi_notifications') {
+        return {
+          _bookingId: null,
+          _role: null,
+          select() {
+            return this;
+          },
+          eq(col, val) {
+            if (col === 'booking_id') this._bookingId = val;
+            if (col === 'recipient_role') this._role = val;
+            return this;
+          },
+          order() {
+            return this;
+          },
+          async limit() {
+            const list = notifications.filter(
+              n =>
+                (!this._bookingId || n.booking_id === this._bookingId) &&
+                (!this._role || n.recipient_role === this._role)
+            );
+            return { data: list, error: null };
+          },
+          async insert(entry) {
+            notifications.push(entry);
+            return { error: null };
+          },
+        };
+      }
+      throw new Error(`Unexpected cab mock table: ${table}`);
+    },
+  };
+}
+
+test('Phase D: cab booking idempotency, customer IDOR rejection, and sanitizeBookingForCustomer', async () => {
+  const cabDb = createCabBookingMockSupabase();
+  const customerA = {
+    id: 'sb-user-a',
+    email: 'customera@example.com',
+    name: 'Customer A',
+    phone: '+91 9811111111',
+    phoneVerified: true,
+    role: 'customer',
+  };
+  const customerB = {
+    id: 'sb-user-b',
+    email: 'customerb@example.com',
+    name: 'Customer B',
+    phone: '+91 9822222222',
+    phoneVerified: true,
+    role: 'customer',
+  };
+
+  const futureDate = new Date(Date.now() + 72 * 3600 * 1000).toISOString().slice(0, 10);
+  const bookingPayload = {
+    idempotencyKey: 'idem-key-001',
+    journeyType: 'one-way',
+    pickup: 'Delhi',
+    destination: 'Manali',
+    travelDate: futureDate,
+    adults: 2,
+    children: 0,
+    vehicleId: 'sedan',
+    contactName: 'Customer A',
+    contactPhone: '+91 9811111111',
+    contactEmail: 'customera@example.com',
+  };
+
+  const emailSpy = async () => ({ customer: { sent: false }, admin: { sent: false } });
+
+  // 1. First create inserts exactly 1 row & omits internalSupplierPricing
+  const firstRes = await createCabBooking(
+    { user: customerA, body: bookingPayload },
+    { supabaseClient: cabDb, sendEmailFn: emailSpy }
+  );
+  assert.equal(firstRes.ok, true);
+  assert.equal(Boolean(firstRes.duplicate), false);
+  assert.equal(cabDb.rows.length, 1);
+  assert.equal(firstRes.booking.internalSupplierPricing, undefined);
+  assert.equal(firstRes.booking.internalNotes, undefined);
+
+  // 2. Duplicate replay returns existing booking without inserting a second row
+  const replayRes = await createCabBooking(
+    { user: customerA, body: bookingPayload },
+    { supabaseClient: cabDb, sendEmailFn: emailSpy }
+  );
+  assert.equal(replayRes.ok, true);
+  assert.equal(replayRes.duplicate, true);
+  assert.equal(cabDb.rows.length, 1);
+  assert.equal(replayRes.booking.id, firstRes.booking.id);
+
+  // 3. Customer A can read own booking
+  const ownRead = await getBookingByIdForActor(firstRes.booking.id, customerA, {
+    supabaseClient: cabDb,
+  });
+  assert.equal(ownRead.ok, true);
+  assert.equal(ownRead.booking.internalSupplierPricing, undefined);
+
+  // 4. Customer B CANNOT read or act on Customer A's booking (IDOR blocked with 403)
+  const idorRead = await getBookingByIdForActor(firstRes.booking.id, customerB, {
+    supabaseClient: cabDb,
+  });
+  assert.equal(idorRead.ok, false);
+  assert.equal(idorRead.status, 403);
+
+  const idorMutate = await handleCustomerBookingAction(
+    firstRes.booking.id,
+    customerB,
+    { action: 'cancel', reason: 'Attempted IDOR cancel' },
+    { supabaseClient: cabDb }
+  );
+  assert.equal(idorMutate.ok, false);
+  assert.equal(idorMutate.status, 403);
+});
+
+test('Phase D: role isolation rejects customer tokens on admin/partner APIs, retires legacy auth routes, and keeps estimator public', async () => {
+  // 1. verifySupabaseUser validates customer token while verifySupabaseAdmin & verifySupabaseHotelOwner reject customer (403)
+  const customerClient = {
+    auth: {
+      async getUser() {
+        return {
+          data: {
+            user: {
+              id: 'cust-1',
+              email: 'traveller@example.com',
+              email_confirmed_at: '2026-12-09T10:00:00Z',
+              user_metadata: { full_name: 'Traveller One' },
+            },
+          },
+          error: null,
+        };
+      },
+    },
+    from() {
+      return {
+        select() {
+          return {
+            eq() {
+              return {
+                async maybeSingle() {
+                  return { data: { id: 'cust-1', role: 'customer', full_name: 'Traveller One', phone: '+91 9811111111' }, error: null };
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const userOk = await verifySupabaseUser({ authorization: 'Bearer tok' }, { supabaseClient: customerClient });
+  assert.equal(userOk.ok, true);
+  assert.equal(userOk.user.role, 'customer');
+
+  const custBlockedAdmin = await handleCabAndAuthRoute(
+    { method: 'GET', url: '/api/admin/cabs/bookings', headers: { authorization: 'Bearer tok' }, body: null },
+    {
+      verifyAdminFn: async headers => verifySupabaseAdmin(headers, { supabaseClient: customerClient }),
+    }
+  );
+  assert.equal(custBlockedAdmin.status, 403);
+
+  const custBlockedOwner = await verifySupabaseHotelOwner(
+    { authorization: 'Bearer tok' },
+    { supabaseClient: customerClient }
+  );
+  assert.equal(custBlockedOwner.ok, false);
+  assert.equal(custBlockedOwner.status, 403);
+
+  // 2. Unauthenticated bookings endpoints fail closed (401/503)
+  const unauthCabList = await handleCabAndAuthRoute({
+    method: 'GET',
+    url: '/api/cabs/bookings',
+    headers: {},
+    body: null,
+  });
+  assert.equal(unauthCabList.status === 401 || unauthCabList.status === 503, true);
+
+  // 3. Legacy password endpoints are retired (410)
+  const legacyLogin = await handleCabAndAuthRoute({
+    method: 'POST',
+    url: '/api/auth/login',
+    headers: {},
+    body: { email: 'a@example.com', password: 'secret' },
+  });
+  assert.equal(legacyLogin.status, 410);
+
+  // 4. Public cab estimator remains usable without login
+  const futureDate = new Date(Date.now() + 72 * 3600 * 1000).toISOString().slice(0, 10);
+  const publicEst = await handleCabAndAuthRoute({
+    method: 'POST',
+    url: '/api/cabs/estimate',
+    headers: {},
+    body: {
+      journeyType: 'one-way',
+      pickup: 'Delhi',
+      destination: 'Manali',
+      travelDate: futureDate,
+      adults: 2,
+      children: 0,
+      vehicleId: 'sedan',
+    },
+  });
+  assert.equal(publicEst.status, 200);
+  assert.equal(publicEst.payload.internalCosting, undefined);
+});
+
+// ── 8. PHASE E: RATE LIMITING & CLEANUP VERIFICATION ──────────────────────────
+
+test('Phase E: rate limits protect inquiry/lookup endpoints, and local seed data holds no ops account', async () => {
+  resetAllRateLimiters();
+
+  // 1. Package inquiry route triggers 429 on the 11th attempt from same IP
+  for (let i = 0; i < 10; i++) {
+    await handleCabAndAuthRoute({
+      method: 'POST',
+      url: '/api/packages/inquiries',
+      headers: { 'x-forwarded-for': '198.51.100.88' },
+      body: { name: 'A', phone: '123', email: 'bad' }, // triggers validation 400 after limiter
+    });
+  }
+  const blockedInq = await handleCabAndAuthRoute({
+    method: 'POST',
+    url: '/api/packages/inquiries',
+    headers: { 'x-forwarded-for': '198.51.100.88' },
+    body: { name: 'Honest User', phone: '9816012345', email: 'u@example.com' },
+  });
+  assert.equal(blockedInq.status, 429);
+
+  // 2. Unit sliding-window limiter rejects excessive lookup hits cleanly & resets
+  const testLimiter = createIpRateLimiter({ name: 'lookup_test', maxRequests: 3, windowMs: 60_000 });
+  assert.equal(testLimiter.check({ 'x-forwarded-for': '203.0.113.5' }).allowed, true);
+  assert.equal(testLimiter.check({ 'x-forwarded-for': '203.0.113.5' }).allowed, true);
+  assert.equal(testLimiter.check({ 'x-forwarded-for': '203.0.113.5' }).allowed, true);
+  const fourth = testLimiter.check({ 'x-forwarded-for': '203.0.113.5' });
+  assert.equal(fourth.allowed, false);
+  assert.equal(fourth.status, 429);
+  resetAllRateLimiters();
+  assert.equal(testLimiter.check({ 'x-forwarded-for': '203.0.113.5' }).allowed, true);
+
+  // 3. No ops demo account remains seeded in server/db/data.json
+  const seedRaw = fs.readFileSync(path.join(ROOT, 'server/db/data.json'), 'utf8');
+  assert.equal(seedRaw.includes('ops@aadiyatra.in'), false);
 });

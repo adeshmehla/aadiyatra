@@ -10,6 +10,7 @@
     { "source": "/api/admin/hotels", "destination": "/api/hotels-api" },
     { "source": "/api/hotels/(.*)", "destination": "/api/hotels-api" },
     { "source": "/api/hotels", "destination": "/api/hotels-api" },
+    { "source": "/api/partners/(.*)", "destination": "/api/hotels-api" },
     { "source": "/api/hotel-price", "destination": "/api/hotels-api" },
     { "source": "/api/admin/(.*)", "destination": "/api/cabs-api" },
     { "source": "/(.*)", "destination": "/index.html" }

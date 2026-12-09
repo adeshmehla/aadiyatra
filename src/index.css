@@ -23,11 +23,22 @@
     text-rendering: optimizeLegibility;
   }
 
+  html,
+  body {
+    width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     font-size: var(--fs-body);
     line-height: 1.6;
     font-weight: 400;
     margin: 0;
+  }
+
+  #root {
+    width: 100%;
+    min-height: 100vh;
   }
 
   h1,

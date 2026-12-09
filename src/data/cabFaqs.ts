@@ -63,13 +63,13 @@ export const CAB_FAQS: CabFaqItem[] = [
     id: 'vehicle-category',
     question: 'Can I select my preferred vehicle category?',
     answer:
-      'Yes, you choose between Sedan, SUV, Premium SUV (Innova category), and Tempo Traveller. We confirm the category upfront and allocate an exact verified vehicle during operations verification — we never falsely promise an unallocated registration number beforehand.',
+      'Yes, you choose between Sedan, SUV, Premium SUV (Innova category), and Tempo Traveller. We confirm the category upfront and allocate a commercial vehicle during booking confirmation — we never promise an unallocated registration number beforehand.',
   },
   {
     id: 'how-early',
     question: 'How early should I book?',
     answer:
-      'Please book at least 48 hours in advance (configurable by operations for peak season). Same-day, urgent, or instant on-demand bookings are not accepted so our team has time to inspect the vehicle and verify driver credentials.',
+      'Please book in advance (configurable by operations for peak season). Last-minute requests cannot be auto-confirmed so our team has time to confirm vehicle and driver allocation with the operator.',
   },
   {
     id: 'immediate-confirmation',

@@ -75,7 +75,7 @@ export const PACKAGES: PackageItem[] = [
     },
     inclusions: [
       'Dedicated private Sedan/SUV with hill chauffeur',
-      'Vetted category stay with daily Breakfast & Dinner',
+      'Comfort category hotel stay with daily Breakfast & Dinner',
       'All interstate road taxes, tolls, parking & 1 water bottle/pax/day',
     ],
     images: ['sm-1', 'sm-2', 'sm-3', 'sm-4'],
@@ -263,7 +263,7 @@ export const PACKAGES: PackageItem[] = [
       note: 'Children under 5 complimentary without separate seat/bed.',
     },
     inclusions: [
-      'Vetted pilgrimage category lodges with Breakfast & Dinner',
+      'Clean pilgrimage category lodges with Breakfast & Dinner',
       'Experienced Garhwal mountain chauffeur & private cab',
       'Yatra registration assistance, tolls & parking charges included',
     ],
@@ -300,7 +300,7 @@ export const PACKAGES: PackageItem[] = [
       note: 'Children under 5 free.',
     },
     inclusions: [
-      'Vetted valley-view stay in Manali with Breakfast & Dinner',
+      'Clean valley-view hotel stay in Manali with Breakfast & Dinner',
       'Private dedicated cab for local sightseeing & Solang trip',
       'Tolls, location parking, state taxes & 24/7 mountain support',
     ],
@@ -337,7 +337,7 @@ export const PACKAGES: PackageItem[] = [
       note: 'Kids below 5 stay free.',
     },
     inclusions: [
-      'Vetted category hotel near Mall Road/Kufri with Breakfast & Dinner',
+      'Clean category hotel near Mall Road/Kufri with Breakfast & Dinner',
       'Private cab covering Jakhoo Temple, Ridge & Kufri',
       'All tolls, sightseeing parking & interstate clearances included',
     ],

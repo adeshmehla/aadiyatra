@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { SITE_CONFIG } from '../config/site';
 import { InquiryModal } from './InquiryModal';
 
@@ -6,6 +7,15 @@ export interface PriceBreakdownItem {
   label: string;
   amount: number;
   note?: string;
+}
+
+export interface StaySidebarItem {
+  destId: string;
+  destTitle: string;
+  isDatabaseBacked: boolean;
+  selectedName: string;
+  selectedSlug?: string;
+  availableOptions?: Array<{ name: string; slug: string }>;
 }
 
 interface PricingBookingPanelProps {
@@ -21,6 +31,8 @@ interface PricingBookingPanelProps {
   vehicleName: string;
   mealPlanName: string;
   hotelSummary: string;
+  stayBreakdown?: StaySidebarItem[];
+  onSelectPlatformHotel?: (destId: string, hotelSlug: string) => void;
   breakdown: PriceBreakdownItem[];
   selectedSummary: string;
   onScrollToCustomise: () => void;
@@ -39,6 +51,8 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
   vehicleName,
   mealPlanName,
   hotelSummary,
+  stayBreakdown = [],
+  onSelectPlatformHotel,
   breakdown,
   selectedSummary,
   onScrollToCustomise: _onScrollToCustomise,
@@ -51,8 +65,8 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
   return (
     <>
       {/* ── DESKTOP STICKY SIDEBAR (>= 1024px) ───────────────────────────────── */}
-      <aside className="hidden lg:block w-[380px] xl:w-[410px] shrink-0">
-        <div className="sticky top-24 rounded-card border border-line-soft bg-white p-6 shadow-sh-2 space-y-5">
+      <aside id="price-section-desktop" className="hidden lg:block w-[380px] xl:w-[410px] shrink-0 scroll-mt-40">
+        <div className="sticky top-40 rounded-card border border-line-soft bg-white p-6 shadow-sh-2 space-y-5">
           
           {/* Price Header */}
           <div className="space-y-1">
@@ -123,9 +137,67 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
               <span className="text-text-3">Pickup / Ending:</span>
               <strong className="text-text font-semibold text-right capitalize">{pickupCity} (Same Drop City)</strong>
             </div>
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-text-3">Stay Tiers:</span>
-              <strong className="text-text font-semibold text-right">{hotelSummary}</strong>
+            <div className="space-y-2 pt-1 border-t border-line-soft">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-3">Hotels &amp; Rooms:</span>
+                <button
+                  type="button"
+                  onClick={_onScrollToCustomise}
+                  className="text-accent underline font-semibold cursor-pointer"
+                >
+                  Change stays
+                </button>
+              </div>
+              {stayBreakdown.length > 0 ? (
+                <div className="space-y-2">
+                  {stayBreakdown.map(st => (
+                    <div
+                      key={st.destId}
+                      className="p-2.5 rounded-input bg-surface border border-line-soft space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold uppercase text-text-2">{st.destTitle}</span>
+                        {st.isDatabaseBacked && st.selectedSlug ? (
+                          <Link
+                            to={`/hotels/${st.selectedSlug}`}
+                            target="_blank"
+                            className="font-bold text-accent underline text-right hover:text-accent-hover"
+                          >
+                            {st.selectedName}
+                          </Link>
+                        ) : (
+                          <strong className="text-text font-semibold text-right">
+                            {st.selectedName}
+                          </strong>
+                        )}
+                      </div>
+                      {st.isDatabaseBacked && st.availableOptions && st.availableOptions.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {st.availableOptions.map(opt => {
+                            const active = opt.slug === st.selectedSlug;
+                            return (
+                              <button
+                                key={opt.slug}
+                                type="button"
+                                onClick={() => onSelectPlatformHotel?.(st.destId, opt.slug)}
+                                className={`px-2 py-1 rounded-pill text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-accent text-white border-accent'
+                                    : 'bg-white text-text-2 border-line-soft hover:border-text'
+                                }`}
+                              >
+                                {opt.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <strong className="text-text font-semibold block text-right">{hotelSummary}</strong>
+              )}
             </div>
           </div>
 
@@ -158,12 +230,34 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
 
           {/* Reassurance Guarantee Footer */}
           <div className="pt-2 text-center text-xs text-text-3 space-y-1">
-            <p>✓ Hotels (PDF sent on confirm), Breakfast &amp; Dinner, Tolls &amp; Parking</p>
+            <p>✓ Listed partner hotels shown by name; category stays named in confirmed PDF</p>
             <p>✓ Lunch, activity &amp; entry tickets (e.g. monasteries) excluded</p>
           </div>
 
         </div>
       </aside>
+
+      {/* ── MOBILE PRICE SUMMARY SECTION (< 1024px scroll target) ──────────────── */}
+      <section id="price-section-mobile" className="lg:hidden rounded-card border border-line-soft bg-white p-5 shadow-sh-1 space-y-3 mt-8">
+        <span className="text-xs font-bold text-text-2 uppercase tracking-wider block">
+          Holiday Price Summary
+        </span>
+        {manualQuoteNotice ? (
+          <p className="text-sm font-medium text-[#5B4710]">{manualQuoteNotice}</p>
+        ) : (
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <strong className="text-2xl font-extrabold text-text tabular-nums">
+                ₹{perPersonPrice.toLocaleString('en-IN')}
+              </strong>
+              <span className="text-xs text-text-2"> / person</span>
+            </div>
+            <span className="text-sm font-semibold text-text tabular-nums">
+              Total: ₹{partyTotalPrice.toLocaleString('en-IN')}
+            </span>
+          </div>
+        )}
+      </section>
 
       {/* ── MOBILE STICKY BOTTOM BAR (< 1024px) ─────────────────────────────── */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-line-soft px-3 sm:px-4 py-3 safe-pb shadow-sh-2">

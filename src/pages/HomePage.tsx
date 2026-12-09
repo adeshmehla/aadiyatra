@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { Hero } from '../components/Hero';
 import { SearchPanel } from '../components/SearchPanel';
@@ -13,6 +14,16 @@ import { RegionId } from '../data/destinations';
 
 export const HomePage: React.FC = () => {
   const [selectedRegion, setSelectedRegion] = useState<RegionId>('himachal');
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.hash) {
+      const targetId = location.hash.replace(/^#/, '');
+      setTimeout(() => {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+    }
+  }, [location.hash]);
 
   const handleSelectRegionFromNav = (regionId: RegionId) => {
     setSelectedRegion(regionId);

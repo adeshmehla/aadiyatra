@@ -23,7 +23,8 @@ import { SearchSheet } from '../components/SearchSheet';
 import { HotelSelectorSection } from '../components/HotelSelectorSection';
 import { ItinerarySection } from '../components/ItinerarySection';
 import { CustomizationModules } from '../components/CustomizationModules';
-import { PricingBookingPanel, PriceBreakdownItem } from '../components/PricingBookingPanel';
+import { PricingBookingPanel, PriceBreakdownItem, StaySidebarItem } from '../components/PricingBookingPanel';
+import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 
 const STORAGE_KEY_PREFIX = 'aadiyatra_package_custom_';
@@ -43,6 +44,7 @@ export const PackageDetailPage: React.FC = () => {
 
   // Search Sheet Modal state (for clicking the SearchPill in header)
   const [isSearchSheetOpen, setIsSearchSheetOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>('overview-section');
 
   // DB-backed approved hotels + server pricing per destination
   const [hotelsByDest, setHotelsByDest] = useState<
@@ -190,6 +192,47 @@ export const PackageDetailPage: React.FC = () => {
       document.title = `${pkg.name} | ${SITE_CONFIG.brandName}`;
     }
   }, [pkg]);
+
+  // Scroll-spy for section jump bar
+  useEffect(() => {
+    const ids = ['overview-section', 'itinerary', 'hotel-selection', 'vehicle-selection', 'inclusions-section'];
+    const handleScrollSpy = () => {
+      const scrollPos = window.scrollY + 210;
+      let current = 'overview-section';
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.offsetTop <= scrollPos) {
+          current = id;
+        }
+      }
+      setActiveSection(current);
+    };
+    window.addEventListener('scroll', handleScrollSpy, { passive: true });
+    handleScrollSpy();
+    return () => window.removeEventListener('scroll', handleScrollSpy);
+  }, []);
+
+  const scrollToPackageSection = (id: string) => {
+    if (id === 'price-section') {
+      const desktopAside = document.getElementById('price-section-desktop');
+      if (desktopAside && desktopAside.offsetParent !== null) {
+        desktopAside.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setActiveSection('price-section');
+        return;
+      }
+      const mobileSummary = document.getElementById('price-section-mobile');
+      if (mobileSummary) {
+        mobileSummary.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setActiveSection('price-section');
+      }
+      return;
+    }
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setActiveSection(id);
+    }
+  };
 
   // Helper to allocate nights per destination
   const getNightsAllocatedForDest = useCallback(
@@ -576,7 +619,7 @@ export const PackageDetailPage: React.FC = () => {
     const baselinePerPerson = baseCalc.perPerson || 18500;
     const items: PriceBreakdownItem[] = [
       {
-        label: `Base Holiday (${pkg.duration}, private cab & vetted stays)`,
+        label: `Base Holiday (${pkg.duration}, Private cab and hotel stays)`,
         amount: baselinePerPerson,
       },
     ];
@@ -713,6 +756,32 @@ export const PackageDetailPage: React.FC = () => {
     })
     .join('; ');
 
+  const stayBreakdown: StaySidebarItem[] = pkg.destinations.map(dest => {
+    const destTitle = dest.charAt(0).toUpperCase() + dest.slice(1);
+    const choice = selection.hotels[dest];
+    const entry = hotelsByDest[dest];
+    if (entry?.usesDatabase && entry.hotels.length > 0) {
+      const dbHotel =
+        entry.hotels.find(h => h.slug === choice?.hotelId || h.id === choice?.hotelId) ||
+        entry.hotels[0];
+      return {
+        destId: dest,
+        destTitle,
+        isDatabaseBacked: true,
+        selectedName: dbHotel.name,
+        selectedSlug: dbHotel.slug,
+        availableOptions: entry.hotels.map(h => ({ name: h.name, slug: h.slug })),
+      };
+    }
+    const hObj = getHotelsForDestination(dest).find(h => h.id === choice?.hotelId);
+    return {
+      destId: dest,
+      destTitle,
+      isDatabaseBacked: false,
+      selectedName: hObj?.categoryTierLabel || 'Standard Category Stay',
+    };
+  });
+
   const fullCustomSummary = `Cab: ${activeVehicle} | Meals: ${activeMealPlan} | Stays: ${activeHotelSummary}`;
   const travellersSummaryText = `${selection.search.adults} Adults${selection.search.children > 0 ? `, ${selection.search.children} Children` : ''} · ${selection.search.rooms} Room(s)`;
 
@@ -735,43 +804,25 @@ export const PackageDetailPage: React.FC = () => {
     : 'Choose date';
 
   return (
-    <div className="min-h-screen bg-bg text-text flex flex-col justify-between">
-      
-      {/* ── A. HEADER (Stage 2 Reused with Search Pill) ───────────────────────── */}
-      <header className="sticky top-0 z-40 bg-white border-b border-line-soft">
-        <div className="container-page h-16 sm:h-20 flex items-center justify-between gap-3">
-          
-          {/* Left: Home / Brand Logo */}
-          <div className="flex items-center gap-3 shrink-0">
-            <Link
-              to={`/packages${location.search}`}
-              className="inline-flex items-center gap-1.5 px-3 min-h-[40px] h-[40px] sm:min-h-[44px] sm:h-[44px] rounded-btn border border-line hover:border-text text-sm font-semibold text-text bg-surface/80 hover:bg-surface transition-all cursor-pointer shadow-xs"
-              title="Return to search results"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-              <span className="hidden sm:inline">Results</span>
-            </Link>
+    <div className="min-h-screen w-full bg-bg text-text flex flex-col justify-between">
+      {/* ── A. UNIFIED PUBLIC HEADER ──────────────────────────────────────────── */}
+      <Header />
 
-            <Link
-              to="/"
-              className="hidden md:flex items-center gap-2 text-text font-bold text-lg tracking-tight group rounded-md"
-              aria-label={`${SITE_CONFIG.brandName} Home`}
-            >
-              <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-accent/10 text-accent transition-colors group-hover:bg-accent/15">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m8 3 4 8 5-5 5 15H2L8 3z"/>
-                </svg>
-              </span>
-              <span className="font-extrabold tracking-tight text-text">
-                {SITE_CONFIG.brandName}
-              </span>
-            </Link>
-          </div>
+      {/* ── B. STICKY SUB-BAR: BACK TO RESULTS + SEARCH PILL + SCROLL-SPY TABS ─ */}
+      <div className="sticky top-16 sm:top-20 z-30 bg-white/95 backdrop-blur-md border-b border-line-soft shadow-xs">
+        <div className="container-page py-2.5 flex items-center justify-between gap-3">
+          <Link
+            to={`/packages${location.search}`}
+            state={{ restoreScroll: true }}
+            className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-btn border border-line hover:border-text text-xs sm:text-sm font-semibold text-text bg-surface hover:bg-white transition-all shrink-0"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span>Back to results</span>
+          </Link>
 
-          {/* Centre: Search Pill Triggering Search Sheet */}
-          <div className="flex-1 flex justify-center max-w-lg min-w-0">
+          <div className="flex-1 flex justify-end sm:justify-center max-w-lg min-w-0">
             <SearchPill
               destinationsText={searchPillDest}
               dateText={searchPillDate}
@@ -781,48 +832,56 @@ export const PackageDetailPage: React.FC = () => {
             />
           </div>
 
-          {/* Right: Help on WhatsApp */}
-          <div className="flex items-center gap-2 shrink-0">
-            <a
-              href={`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(
-                `Hi ${SITE_CONFIG.brandName}, I'm looking at ${pkg.name}.`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 min-h-[40px] h-[40px] sm:min-h-[44px] sm:h-[44px] rounded-btn border border-line-soft text-sm font-semibold hover:border-text transition-colors bg-white"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-accent">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-              <span className="hidden sm:inline">Help</span>
-            </a>
-          </div>
-
+          <div className="hidden lg:block w-[120px]" aria-hidden="true" />
         </div>
-      </header>
 
-      {/* ── BREADCRUMB & PRESERVED RESULTS LINK ───────────────────────────────── */}
+        {/* Sticky Section Navigation with Scroll-Spy */}
+        <nav
+          aria-label="Package sections"
+          className="container-page flex items-center gap-5 overflow-x-auto no-scrollbar border-t border-line-soft/70 text-xs sm:text-sm font-semibold"
+        >
+          {[
+            { id: 'overview-section', label: 'Overview' },
+            { id: 'itinerary', label: 'Itinerary' },
+            { id: 'hotel-selection', label: 'Stays' },
+            { id: 'vehicle-selection', label: 'Cab' },
+            { id: 'inclusions-section', label: 'Inclusions' },
+            { id: 'price-section', label: 'Price' },
+          ].map(tab => {
+            const active = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => scrollToPackageSection(tab.id)}
+                className={`py-2.5 border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
+                  active
+                    ? 'border-accent text-accent'
+                    : 'border-transparent text-text-2 hover:text-text'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* ── BREADCRUMB ────────────────────────────────────────────────────────── */}
       <div className="border-b border-line-soft bg-surface/30">
-        <div className="container-page py-2.5 flex items-center justify-between text-xs text-text-2">
+        <div className="container-page py-2.5 flex items-center text-xs text-text-2">
           <nav aria-label="Breadcrumb" className="flex items-center gap-2">
             <Link to="/" className="hover:text-text">Home</Link>
             <span className="text-line">/</span>
-            <Link to={`/packages${location.search}`} className="hover:text-text">Packages</Link>
+            <Link to={`/packages${location.search}`} state={{ restoreScroll: true }} className="hover:text-text">Packages</Link>
             <span className="text-line">/</span>
-            <span className="text-text font-semibold truncate max-w-[200px] sm:max-w-md">{pkg.name}</span>
+            <span className="text-text font-semibold truncate max-w-[220px] sm:max-w-md">{pkg.name}</span>
           </nav>
-
-          <Link
-            to={`/packages${location.search}`}
-            className="text-accent hover:underline font-semibold hidden sm:inline-flex items-center gap-1"
-          >
-            ← Back to search results
-          </Link>
         </div>
       </div>
 
       {/* ── MAIN CONTENT CONTAINER (2 COLUMNS ON DESKTOP) ────────────────────── */}
-      <main className="container-page py-6 sm:py-10 flex-1 w-full">
+      <main id="overview-section" className="container-page py-6 sm:py-10 flex-1 w-full scroll-mt-40">
         
         {/* Title, Subtitle and Top Action */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
@@ -831,7 +890,7 @@ export const PackageDetailPage: React.FC = () => {
               {pkg.name}
             </h1>
             <p className="text-base text-text-2 mt-1.5 font-medium">
-              {pkg.duration} · {destNames.join(' and ')} · Private cab + vetted stays
+              {pkg.duration} · {destNames.join(' and ')} · Private cab and hotel stays
             </p>
           </div>
 
@@ -939,7 +998,7 @@ export const PackageDetailPage: React.FC = () => {
             </div>
 
             {/* Company Inclusions vs Exclusions & Extra KM Policy */}
-            <div className="p-6 rounded-card border border-line-soft bg-surface space-y-5">
+            <div id="inclusions-section" className="p-6 rounded-card border border-line-soft bg-surface space-y-5 scroll-mt-40">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line-soft">
                 <h3 className="text-base font-bold text-text uppercase tracking-wider">
                   What Company Provides vs Not Included
@@ -959,7 +1018,7 @@ export const PackageDetailPage: React.FC = () => {
                     <li className="flex items-start gap-2">
                       <span className="text-accent font-bold mt-0.5">✓</span>
                       <span>
-                        <strong>Verified Category Hotels:</strong> Stays in your chosen category (exact hotel names emailed in your confirmed <strong>Itinerary PDF</strong>).
+                        <strong>Verified Stays:</strong> Destinations with partner hotels added on our platform show their real names above &amp; in the Hotels section; other destinations use your chosen category tier (exact hotel name emailed in your confirmed <strong>Itinerary PDF</strong>).
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
@@ -1100,6 +1159,10 @@ export const PackageDetailPage: React.FC = () => {
             vehicleName={activeVehicle}
             mealPlanName={activeMealPlan}
             hotelSummary={activeHotelSummary}
+            stayBreakdown={stayBreakdown}
+            onSelectPlatformHotel={(destId, hotelSlug) =>
+              handleSelectHotel(destId, hotelSlug, 'standard')
+            }
             breakdown={breakdown}
             selectedSummary={fullCustomSummary}
             onScrollToCustomise={scrollToCustomisation}

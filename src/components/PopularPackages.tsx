@@ -16,7 +16,7 @@ export const PopularPackages: React.FC = () => {
               Popular Himalayan journeys
             </h2>
             <p className="mt-2 text-secondary">
-              Thoughtfully paced routes with verified private cabs and peaceful mountain stays.
+              Thoughtfully paced routes with private cabs and peaceful mountain stays.
             </p>
           </div>
 

@@ -80,41 +80,17 @@ function getSupabaseClient() {
 
 async function ensureSupabaseAdminSeeded(supabase) {
   if (globalThis._aadiSupabaseSeeded) return;
-  const adminEmail = (process.env.ADMIN_EMAIL || 'ops@aadiyatra.in').toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || 'AadiOps@2026';
 
-  const { data: existingAdmin, error: checkErr } = await supabase
-    .from('aadi_users')
-    .select('id')
-    .eq('email', adminEmail)
-    .maybeSingle();
-
-  if (checkErr) {
-    // Table might not exist yet before running schema.sql — throw clear error
-    throw new Error(checkErr.message);
-  }
-
-  if (!existingAdmin) {
-    const { error: insertErr } = await supabase.from('aadi_users').insert({
-      id: 'usr-admin-ops',
-      name: 'AadiYatra Operations Desk',
-      email: adminEmail,
-      phone: '+91 8295865880',
-      phone_verified: true,
-      role: 'admin',
-      password_hash: hashPassword(adminPassword),
-    });
-    if (insertErr && insertErr.code !== '23505') {
-      throw new Error(insertErr.message);
-    }
-  }
-
-  // Ensure default config row exists
-  const { data: cfg } = await supabase
+  // Ensure default operational config row exists (no default admin account or password seeded)
+  const { data: cfg, error: cfgErr } = await supabase
     .from('aadi_config')
     .select('id')
     .eq('id', 'cab_ops_config')
     .maybeSingle();
+
+  if (cfgErr) {
+    throw new Error(cfgErr.message);
+  }
 
   if (!cfg) {
     await supabase.from('aadi_config').upsert({
@@ -241,26 +217,12 @@ function getJsonDbPath() {
 }
 
 function buildInitialJsonDb() {
-  const adminEmail = (process.env.ADMIN_EMAIL || 'ops@aadiyatra.in').toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD || 'AadiOps@2026';
-
   return {
     config: {
       minAdvanceHours: DEFAULT_MIN_ADVANCE_HOURS,
       updatedAt: new Date().toISOString(),
     },
-    users: [
-      {
-        id: 'usr-admin-ops',
-        name: 'AadiYatra Operations Desk',
-        email: adminEmail,
-        phone: '+91 8295865880',
-        phoneVerified: true,
-        role: 'admin',
-        passwordHash: hashPassword(adminPassword),
-        createdAt: new Date().toISOString(),
-      },
-    ],
+    users: [],
     bookings: [],
     notifications: [],
     packageInquiries: [],
@@ -525,9 +487,9 @@ export async function loginUser({ email, password }) {
 }
 
 // ── CONFIG GET/SET ─────────────────────────────────────────────────────────────
-export async function getCabOpsConfig() {
-  if (isSupabaseEnabled()) {
-    const supabase = getSupabaseClient();
+export async function getCabOpsConfig({ supabaseClient = null } = {}) {
+  const supabase = supabaseClient || (isSupabaseEnabled() ? getSupabaseClient() : null);
+  if (supabase) {
     const { data: row } = await supabase
       .from('aadi_config')
       .select('*')
@@ -566,7 +528,10 @@ export async function updateCabOpsConfig({ minAdvanceHours }) {
 }
 
 // ── NOTIFICATIONS HELPER ───────────────────────────────────────────────────────
-async function saveNotificationEntry({ bookingId, referenceId, recipientRole, eventType, message, emailDelivery }) {
+async function saveNotificationEntry(
+  { bookingId, referenceId, recipientRole, eventType, message, emailDelivery },
+  { supabaseClient = null } = {}
+) {
   const entry = {
     id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
     bookingId,
@@ -578,8 +543,8 @@ async function saveNotificationEntry({ bookingId, referenceId, recipientRole, ev
     createdAt: new Date().toISOString(),
   };
 
-  if (isSupabaseEnabled()) {
-    const supabase = getSupabaseClient();
+  const supabase = supabaseClient || (isSupabaseEnabled() ? getSupabaseClient() : null);
+  if (supabase) {
     await supabase.from('aadi_notifications').insert({
       id: entry.id,
       booking_id: entry.bookingId,
@@ -655,15 +620,18 @@ export function sanitizeBookingForCustomer(b) {
 }
 
 // ── CREATE CAB BOOKING REQUEST ─────────────────────────────────────────────────
-export async function createCabBooking({ user, body }) {
-  const opsConfig = await getCabOpsConfig();
+export async function createCabBooking(
+  { user, body },
+  { supabaseClient = null, sendEmailFn = null } = {}
+) {
+  const opsConfig = await getCabOpsConfig({ supabaseClient });
   const minAdvanceHours = opsConfig?.minAdvanceHours ?? DEFAULT_MIN_ADVANCE_HOURS;
+  const supabase = supabaseClient || (isSupabaseEnabled() ? getSupabaseClient() : null);
 
   // Idempotency deduplication
   if (body.idempotencyKey) {
     let existing = null;
-    if (isSupabaseEnabled()) {
-      const supabase = getSupabaseClient();
+    if (supabase) {
       const { data: row } = await supabase
         .from('aadi_cab_bookings')
         .select('*')
@@ -798,8 +766,7 @@ export async function createCabBooking({ user, body }) {
     updatedAt: nowIso,
   };
 
-  if (isSupabaseEnabled()) {
-    const supabase = getSupabaseClient();
+  if (supabase) {
     const { error } = await supabase.from('aadi_cab_bookings').insert(mapBookingToRow(booking));
     if (error) {
       return { ok: false, status: 500, error: error.message };
@@ -811,32 +778,38 @@ export async function createCabBooking({ user, body }) {
   }
 
   // Send real Gmail alerts (if configured) and record results
-  const emailResult = await sendCabRequestEmails(booking);
+  const emailResult = sendEmailFn ? await sendEmailFn(booking) : await sendCabRequestEmails(booking);
 
-  await saveNotificationEntry({
-    bookingId: booking.id,
-    referenceId: booking.referenceId,
-    recipientRole: 'admin',
-    eventType: 'new_booking_request',
-    message: `New private ${booking.vehicleCategoryName} request (${booking.pickup} -> ${booking.destination}) from ${contactName}.`,
-    emailDelivery: emailResult.admin,
-  });
+  await saveNotificationEntry(
+    {
+      bookingId: booking.id,
+      referenceId: booking.referenceId,
+      recipientRole: 'admin',
+      eventType: 'new_booking_request',
+      message: `New private ${booking.vehicleCategoryName} request (${booking.pickup} -> ${booking.destination}) from ${contactName}.`,
+      emailDelivery: emailResult.admin,
+    },
+    { supabaseClient: supabase }
+  );
 
-  await saveNotificationEntry({
-    bookingId: booking.id,
-    referenceId: booking.referenceId,
-    recipientRole: 'customer',
-    eventType: 'request_received',
-    message: `Request ${booking.referenceId} received. Pending operations verification before confirmation.`,
-    emailDelivery: emailResult.customer,
-  });
+  await saveNotificationEntry(
+    {
+      bookingId: booking.id,
+      referenceId: booking.referenceId,
+      recipientRole: 'customer',
+      eventType: 'request_received',
+      message: `Request ${booking.referenceId} received. Pending operations verification before confirmation.`,
+      emailDelivery: emailResult.customer,
+    },
+    { supabaseClient: supabase }
+  );
 
   return { ok: true, booking: sanitizeBookingForCustomer(booking) };
 }
 
-export async function getCustomerBookings(userId) {
-  if (isSupabaseEnabled()) {
-    const supabase = getSupabaseClient();
+export async function getCustomerBookings(userId, { supabaseClient = null } = {}) {
+  const supabase = supabaseClient || (isSupabaseEnabled() ? getSupabaseClient() : null);
+  if (supabase) {
     const { data: rows, error } = await supabase
       .from('aadi_cab_bookings')
       .select('*')
@@ -851,12 +824,12 @@ export async function getCustomerBookings(userId) {
   return db.bookings.filter(b => b.customerId === userId).map(sanitizeBookingForCustomer);
 }
 
-export async function getBookingByIdForActor(bookingId, user) {
+export async function getBookingByIdForActor(bookingId, user, { supabaseClient = null } = {}) {
   let booking = null;
   let relatedNotifications = [];
+  const supabase = supabaseClient || (isSupabaseEnabled() ? getSupabaseClient() : null);
 
-  if (isSupabaseEnabled()) {
-    const supabase = getSupabaseClient();
+  if (supabase) {
     const { data: row } = await supabase
       .from('aadi_cab_bookings')
       .select('*')
@@ -867,22 +840,18 @@ export async function getBookingByIdForActor(bookingId, user) {
     if (!booking) {
       return { ok: false, status: 404, error: 'Booking request not found.' };
     }
-    if (user.role !== 'admin' && booking.customerId !== user.id) {
+    if (booking.customerId !== user.id) {
       return { ok: false, status: 403, error: 'You do not have permission to view this booking.' };
     }
 
-    let nQuery = supabase
+    const { data: nRows } = await supabase
       .from('aadi_notifications')
       .select('*')
       .eq('booking_id', booking.id)
+      .eq('recipient_role', 'customer')
       .order('created_at', { ascending: false })
       .limit(15);
 
-    if (user.role !== 'admin') {
-      nQuery = nQuery.eq('recipient_role', 'customer');
-    }
-
-    const { data: nRows } = await nQuery;
     relatedNotifications = (nRows || []).map(mapNotificationFromRow);
   } else {
     const db = readJsonDb();
@@ -890,29 +859,30 @@ export async function getBookingByIdForActor(bookingId, user) {
     if (!booking) {
       return { ok: false, status: 404, error: 'Booking request not found.' };
     }
-    if (user.role !== 'admin' && booking.customerId !== user.id) {
+    if (booking.customerId !== user.id) {
       return { ok: false, status: 403, error: 'You do not have permission to view this booking.' };
     }
     relatedNotifications = db.notifications
-      .filter(
-        n =>
-          n.bookingId === booking.id &&
-          (user.role === 'admin' || n.recipientRole === 'customer')
-      )
+      .filter(n => n.bookingId === booking.id && n.recipientRole === 'customer')
       .slice(0, 15);
   }
 
   return {
     ok: true,
-    booking: user.role === 'admin' ? booking : sanitizeBookingForCustomer(booking),
+    booking: sanitizeBookingForCustomer(booking),
     notifications: relatedNotifications,
   };
 }
 
-export async function handleCustomerBookingAction(bookingId, user, { action, reason }) {
+export async function handleCustomerBookingAction(
+  bookingId,
+  user,
+  { action, reason },
+  { supabaseClient = null } = {}
+) {
   let booking = null;
-  if (isSupabaseEnabled()) {
-    const supabase = getSupabaseClient();
+  const supabase = supabaseClient || (isSupabaseEnabled() ? getSupabaseClient() : null);
+  if (supabase) {
     const { data: row } = await supabase
       .from('aadi_cab_bookings')
       .select('*')
@@ -1145,6 +1115,135 @@ export async function getAdminBookings({ status, search }) {
   }
 
   return { bookings: list, notifications };
+}
+
+const VALID_INQUIRY_STATUSES = ['new', 'contacted', 'quoted', 'booked', 'lost'];
+
+export async function getAdminPackageInquiries({ search, status } = {}) {
+  let inquiries = [];
+  if (isSupabaseEnabled()) {
+    const supabase = getSupabaseClient();
+    const { data: rows, error } = await supabase
+      .from('aadi_package_inquiries')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) {
+      throw new Error(`Supabase error loading package inquiries: ${error.message}`);
+    }
+    inquiries = (rows || []).map(r => ({
+      id: r.id,
+      packageName: r.package_name,
+      durationText: r.duration_text,
+      pickupCity: r.pickup_city,
+      travelDate: r.travel_date,
+      travellersSummary: r.travellers_summary,
+      pricePerPerson: r.price_per_person,
+      totalPartyPrice: r.total_party_price,
+      selectedSummary: r.selected_summary,
+      name: r.name,
+      phone: r.phone,
+      email: r.email,
+      specialRequests: r.special_requests,
+      status: VALID_INQUIRY_STATUSES.includes(r.status) ? r.status : 'new',
+      adminNotes: r.admin_notes || '',
+      updatedAt: r.updated_at || r.created_at,
+      createdAt: r.created_at,
+    }));
+  } else {
+    const db = readJsonDb();
+    inquiries = (db.packageInquiries || []).map(item => ({
+      ...item,
+      status: VALID_INQUIRY_STATUSES.includes(item.status) ? item.status : 'new',
+      adminNotes: item.adminNotes || '',
+      updatedAt: item.updatedAt || item.createdAt,
+    }));
+  }
+
+  if (status && status !== 'ALL') {
+    inquiries = inquiries.filter(item => item.status === status);
+  }
+
+  if (search && String(search).trim()) {
+    const q = String(search).trim().toLowerCase();
+    inquiries = inquiries.filter(
+      item =>
+        String(item.name || '').toLowerCase().includes(q) ||
+        String(item.phone || '').toLowerCase().includes(q) ||
+        String(item.email || '').toLowerCase().includes(q) ||
+        String(item.packageName || '').toLowerCase().includes(q) ||
+        String(item.pickupCity || '').toLowerCase().includes(q)
+    );
+  }
+  return { inquiries };
+}
+
+export async function updateAdminPackageInquiry(inquiryId, _adminActor, { status, adminNotes } = {}) {
+  const nextStatus = status !== undefined ? String(status).trim().toLowerCase() : undefined;
+  if (nextStatus !== undefined && !VALID_INQUIRY_STATUSES.includes(nextStatus)) {
+    return { ok: false, status: 400, error: 'Unsupported inquiry status.' };
+  }
+
+  const nowIso = new Date().toISOString();
+
+  if (isSupabaseEnabled()) {
+    const supabase = getSupabaseClient();
+    const patch = { updated_at: nowIso };
+    if (nextStatus !== undefined) patch.status = nextStatus;
+    if (adminNotes !== undefined) patch.admin_notes = String(adminNotes || '').trim();
+
+    const { data: updated, error } = await supabase
+      .from('aadi_package_inquiries')
+      .update(patch)
+      .eq('id', inquiryId)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      if (/column .* does not exist/i.test(error.message)) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Inquiry status columns are not yet in Postgres. Run the Phase C SQL migration in Supabase SQL Editor.',
+        };
+      }
+      return { ok: false, status: 500, error: error.message };
+    }
+    if (!updated) {
+      return { ok: false, status: 404, error: 'Package inquiry not found.' };
+    }
+    return {
+      ok: true,
+      inquiry: {
+        id: updated.id,
+        packageName: updated.package_name,
+        durationText: updated.duration_text,
+        pickupCity: updated.pickup_city,
+        travelDate: updated.travel_date,
+        travellersSummary: updated.travellers_summary,
+        pricePerPerson: updated.price_per_person,
+        totalPartyPrice: updated.total_party_price,
+        selectedSummary: updated.selected_summary,
+        name: updated.name,
+        phone: updated.phone,
+        email: updated.email,
+        specialRequests: updated.special_requests,
+        status: VALID_INQUIRY_STATUSES.includes(updated.status) ? updated.status : 'new',
+        adminNotes: updated.admin_notes || '',
+        updatedAt: updated.updated_at || updated.created_at,
+        createdAt: updated.created_at,
+      },
+    };
+  }
+
+  const db = readJsonDb();
+  const target = (db.packageInquiries || []).find(item => item.id === inquiryId);
+  if (!target) return { ok: false, status: 404, error: 'Package inquiry not found.' };
+  if (nextStatus !== undefined) target.status = nextStatus;
+  if (adminNotes !== undefined) target.adminNotes = String(adminNotes || '').trim();
+  target.updatedAt = nowIso;
+  writeJsonDb(db);
+  return { ok: true, inquiry: target };
 }
 
 export async function adminUpdateBooking(bookingId, adminUser, updates) {

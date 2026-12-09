@@ -245,7 +245,7 @@ export const CustomizationModules: React.FC<CustomizationModulesProps> = ({
             Curated Activities & Add-ons
           </h2>
           <p className="mt-1 text-base text-text-2">
-            Optional experiences with verified mountain operators. Add now or decide later.
+            Optional experiences with local mountain operators. Add now or decide later.
           </p>
         </div>
 

@@ -7,6 +7,7 @@ import { PackageCard } from '../components/PackageCard';
 import { SearchPill } from '../components/SearchPill';
 import { SearchSheet } from '../components/SearchSheet';
 import { FilterModal, FilterState } from '../components/FilterModal';
+import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { trackWhatsAppClick } from '../utils/tracking';
 import { CustomSelect } from '../components/ui/CustomSelect';
@@ -73,8 +74,6 @@ export const PackagesPage: React.FC = () => {
   // Create searchParams derived directly from location.search so ANY URL change triggers instant re-render
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
 
-  // Scroll state for sticky header border
-  const [isScrolled, setIsScrolled] = useState(false);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isSearchSheetOpen, setIsSearchSheetOpen] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
@@ -131,14 +130,38 @@ export const PackagesPage: React.FC = () => {
     });
   }, [minPriceParam, maxPriceParam, durationParam, hotelParam, tripParam, pickupParam, typeParam]);
 
-  // Track scroll position for header shadow and floating mobile button
+  // Track & restore scroll position per search query when navigating back from /package/:slug
   useEffect(() => {
+    const scrollKey = `aadi_packages_scroll_${location.search}`;
+    const navState = location.state as { restoreScroll?: boolean } | null;
+    if (navState?.restoreScroll) {
+      try {
+        const savedY = Number(sessionStorage.getItem(scrollKey) || '0');
+        if (Number.isFinite(savedY) && savedY > 0) {
+          requestAnimationFrame(() => window.scrollTo({ top: savedY, behavior: 'auto' }));
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    let timeoutId: number | null = null;
     const onScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      if (timeoutId) window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(() => {
+        try {
+          sessionStorage.setItem(scrollKey, String(window.scrollY));
+        } catch {
+          // ignore
+        }
+      }, 120);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (timeoutId) window.clearTimeout(timeoutId);
+    };
+  }, [location.search, location.state]);
 
   // Update category scroll arrows visibility
   const checkCategoryScroll = () => {
@@ -358,48 +381,14 @@ export const PackagesPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text flex flex-col justify-between">
-      
-      {/* ── A. HEADER (Sticky 80px desktop / 64px mobile) ────────────────────────── */}
-      <header
-        className={`sticky top-0 z-40 bg-white transition-all duration-t ${
-          isScrolled ? 'border-b border-line-soft shadow-sh-1' : 'border-b border-line-soft'
-        }`}
-      >
-        <div className="container-page h-16 sm:h-20 flex items-center justify-between gap-2.5 sm:gap-4">
-          
-          {/* Left: Back to Home + Brand */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 min-h-[40px] h-[40px] sm:min-h-[44px] sm:h-[44px] rounded-btn border border-line hover:border-text text-sm font-bold text-text bg-surface/90 hover:bg-surface transition-all cursor-pointer shadow-xs shrink-0"
-              aria-label="Back to Home"
-              title="Return to Home"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-              <span className="text-sm font-semibold">Home</span>
-            </Link>
+    <div className="min-h-screen w-full bg-bg text-text flex flex-col justify-between">
+      {/* ── A. UNIFIED PUBLIC HEADER ──────────────────────────────────────────── */}
+      <Header />
 
-            <Link
-              to="/"
-              className="hidden md:flex items-center gap-2 text-text font-bold text-lg tracking-tight group focus-visible:ring-2 focus-visible:ring-text rounded-md shrink-0"
-              aria-label={`${SITE_CONFIG.brandName} Home`}
-            >
-              <span className="flex items-center justify-center w-8 h-8 rounded-lg bg-accent/10 text-accent transition-colors group-hover:bg-accent/15">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m8 3 4 8 5-5 5 15H2L8 3z"/>
-                </svg>
-              </span>
-              <span className="font-extrabold tracking-tight text-text">
-                {SITE_CONFIG.brandName}
-              </span>
-            </Link>
-          </div>
-
-          {/* Centre: Compact Search Pill */}
-          <div className="flex-1 flex justify-center max-w-lg min-w-0">
+      {/* ── B. STICKY SEARCH PILL & QUICK-FILTER SUB-BAR ──────────────────────── */}
+      <div className="sticky top-16 sm:top-20 z-30 bg-white border-b border-line-soft shadow-xs">
+        <div className="container-page py-2.5 flex flex-wrap items-center justify-between gap-2.5 border-b border-line-soft/70">
+          <div className="flex-1 min-w-0 max-w-xl">
             <SearchPill
               destinationsText={searchPillDest}
               dateText={searchPillDate}
@@ -408,62 +397,12 @@ export const PackagesPage: React.FC = () => {
               className="w-full sm:w-auto"
             />
           </div>
-
-          {/* Right: Cab Booking + WhatsApp Contact */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <Link
-              to="/cabs"
-              className="hidden lg:inline-flex items-center px-3.5 min-h-[44px] rounded-btn border border-line hover:border-text text-sm font-semibold text-text bg-white transition-colors"
-            >
-              Cab Booking
-            </Link>
-            <a
-              href={`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(
-                `Hi ${SITE_CONFIG.brandName}, I'm viewing packages for ${titleDestPart}.`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackWhatsAppClick('packages_header')}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 min-h-[40px] h-[40px] sm:min-h-[44px] sm:h-[44px] rounded-btn border border-line-soft text-sm font-semibold hover:border-text transition-colors bg-white"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-accent">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-              <span className="hidden sm:inline">Help</span>
-            </a>
-          </div>
-
+          <span className="hidden sm:inline text-xs font-medium text-text-2">
+            Showing {allCount} package{allCount !== 1 ? 's' : ''}
+          </span>
         </div>
-      </header>
 
-      {/* ── B. NOTICE AREA (Only when relevant) ──────────────────────────────────── */}
-      {seasonalNotice && (
-        <div className="container-page mt-4 w-full">
-          <div className="bg-notice-bg border border-notice-line rounded-[12px] p-3.5 sm:p-4 flex items-start justify-between gap-3 text-sm text-[#5B4710] shadow-sm animate-fade-in">
-            <div className="flex items-start gap-2.5">
-              <svg className="w-4 h-4 text-[#8C6D15] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
-              <span className="leading-relaxed font-normal">
-                {seasonalNotice}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setNoticeDismissed(true)}
-              className="text-xs text-[#8C6D15] hover:text-[#5B4710] p-1 font-bold"
-              aria-label="Dismiss seasonal notice"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── D. QUICK-FILTER CHIP ROW (Airbnb Category Bar Style) ────────────────── */}
-      <div className="border-b border-line-soft bg-white sticky top-16 sm:top-20 z-30">
+        {/* Category Row */}
         <div className="container-page relative">
           
           {/* Desktop Left Scroll Arrow */}
@@ -522,6 +461,32 @@ export const PackagesPage: React.FC = () => {
 
         </div>
       </div>
+
+      {/* ── B. NOTICE AREA (Only when relevant) ──────────────────────────────────── */}
+      {seasonalNotice && (
+        <div className="container-page mt-4 w-full">
+          <div className="bg-notice-bg border border-notice-line rounded-[12px] p-3.5 sm:p-4 flex items-start justify-between gap-3 text-sm text-[#5B4710] shadow-sm animate-fade-in">
+            <div className="flex items-start gap-2.5">
+              <svg className="w-4 h-4 text-[#8C6D15] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <span className="leading-relaxed font-normal">
+                {seasonalNotice}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNoticeDismissed(true)}
+              className="text-xs text-[#8C6D15] hover:text-[#5B4710] p-1 font-bold"
+              aria-label="Dismiss seasonal notice"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── C. TITLE ROW & FILTER CONTROLS ───────────────────────────────────────── */}
       <main className="container-page py-6 sm:py-10 flex-1 w-full">
@@ -598,7 +563,7 @@ export const PackagesPage: React.FC = () => {
             
             {/* 1. Exact Match Grid */}
             {exactMatches.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
                 {exactMatches.map((pkg, idx) => (
                   <PackageCard
                     key={pkg.slug}
@@ -620,7 +585,7 @@ export const PackagesPage: React.FC = () => {
                   Packages covering selected stops in adjacent Himalayan valleys
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
                   {partialMatches.map(pkg => (
                     <PackageCard
                       key={pkg.slug}
