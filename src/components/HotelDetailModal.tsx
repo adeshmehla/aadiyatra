@@ -61,7 +61,7 @@ export const HotelDetailModal: React.FC<HotelDetailModalProps> = ({
           <div className="flex items-center justify-between px-6 py-4 border-b border-line-soft shrink-0 bg-white">
             <div>
               <span className="text-xs font-bold text-accent uppercase tracking-wider">
-                {hotel.comfort.toUpperCase()} STAY · {hotel.location}
+                {hotel.categoryTierLabel} · {hotel.location}
               </span>
               <h2 id="hotel-modal-title" className="text-xl font-bold text-text leading-tight mt-0.5">
                 {hotel.name}
@@ -72,7 +72,7 @@ export const HotelDetailModal: React.FC<HotelDetailModalProps> = ({
               type="button"
               onClick={onClose}
               className="w-9 h-9 rounded-full bg-surface hover:bg-line-soft flex items-center justify-center text-text transition-colors cursor-pointer"
-              aria-label="Close hotel details"
+              aria-label="Close stay category details"
             >
               ✕
             </button>
@@ -80,6 +80,12 @@ export const HotelDetailModal: React.FC<HotelDetailModalProps> = ({
 
           {/* Scrollable Content */}
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="p-3.5 rounded-input bg-accent/5 border border-accent/20 text-xs text-text leading-relaxed">
+              <strong className="font-bold text-accent block mb-0.5">
+                Partner Category Guarantee &amp; Confirmed Hotel PDF
+              </strong>
+              {hotel.partnerPoolSummary} Exact confirmed hotel names and property addresses are shared inside your final <strong>Itinerary PDF</strong> upon booking confirmation.
+            </div>
             
             {/* Gallery Preview with Tabs */}
             <div>

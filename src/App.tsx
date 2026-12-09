@@ -9,6 +9,8 @@ import { AuthPage } from './pages/AuthPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
 import { BookingDetailPage } from './pages/BookingDetailPage';
 import { AdminCabsPage } from './pages/AdminCabsPage';
+import { HotelDetailPage } from './pages/HotelDetailPage';
+import { AdminHotelsPage } from './pages/AdminHotelsPage';
 import { ChatProvider } from './features/chat/ChatContext';
 import { AuthProvider } from './context/AuthContext';
 import { FloatingChatbot } from './components/FloatingChatbot';
@@ -32,6 +34,7 @@ export const App: React.FC = () => {
             <Route path="/" element={<HomePage />} />
             <Route path="/packages" element={<PackagesPage />} />
             <Route path="/package/:slug" element={<PackageDetailPage />} />
+            <Route path="/hotels/:slug" element={<HotelDetailPage />} />
 
             {/* Private Outstation Cab Booking Flow */}
             <Route path="/cabs" element={<CabBookingPage />} />
@@ -40,6 +43,7 @@ export const App: React.FC = () => {
             <Route path="/my-bookings" element={<MyBookingsPage />} />
             <Route path="/my-bookings/:id" element={<BookingDetailPage />} />
             <Route path="/admin/cabs" element={<AdminCabsPage />} />
+            <Route path="/admin/hotels" element={<AdminHotelsPage />} />
 
             {/* Fallback to Home */}
             <Route path="*" element={<HomePage />} />

@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fetchAvailableModels, generateTravelReply } from './server/ai/groqService.js';
 import { handleCabAndAuthRoute, sendJson } from './server/cabs/router.js';
+import { handleHotelsRoute } from './server/hotels/router.js';
 
 function readRequestBody(req) {
   return new Promise((resolve, reject) => {
@@ -63,6 +64,29 @@ function attachAiMiddleware(middlewares, apiKey) {
         res.end(JSON.stringify({ error: err?.message || 'AI request failed' }));
       }
       return;
+    }
+
+    if (
+      urlPath.startsWith('/api/hotels') ||
+      urlPath === '/api/hotel-price' ||
+      urlPath.startsWith('/api/admin/hotels')
+    ) {
+      try {
+        const body = req.method === 'GET' || req.method === 'HEAD' ? {} : await readRequestBody(req);
+        const result = await handleHotelsRoute({
+          method: req.method,
+          url: req.url,
+          headers: req.headers,
+          body,
+        });
+        if (result) {
+          sendJson(res, result.status, result.payload, result.headers || {});
+          return;
+        }
+      } catch (err) {
+        sendJson(res, 500, { error: err?.message || 'Hotels API error' });
+        return;
+      }
     }
 
     if (

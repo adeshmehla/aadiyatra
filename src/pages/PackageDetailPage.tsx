@@ -4,6 +4,12 @@ import { PACKAGES, PackageItem, calculatePackagePrice } from '../data/packages';
 import { REGIONS, checkSeasonalNotice } from '../data/destinations';
 import { SITE_CONFIG } from '../config/site';
 import { getHotelsForDestination } from '../data/hotels';
+import {
+  fetchApprovedHotelsByDestination,
+  fetchServerHotelPrice,
+  PublicHotel,
+  ServerHotelPriceResult,
+} from '../lib/hotels';
 import { getItineraryForPackage } from '../data/itineraries';
 import {
   VEHICLE_OPTIONS,
@@ -38,6 +44,15 @@ export const PackageDetailPage: React.FC = () => {
   // Search Sheet Modal state (for clicking the SearchPill in header)
   const [isSearchSheetOpen, setIsSearchSheetOpen] = useState(false);
 
+  // DB-backed approved hotels + server pricing per destination
+  const [hotelsByDest, setHotelsByDest] = useState<
+    Record<string, { hotels: PublicHotel[]; usesDatabase: boolean; loading?: boolean }>
+  >({});
+  const [unapprovedWarnings, setUnapprovedWarnings] = useState<Record<string, string>>({});
+  const [serverPricesByDest, setServerPricesByDest] = useState<
+    Record<string, ServerHotelPriceResult | null>
+  >({});
+
   // 2. Parse Stage 2 Parameters with safe fallbacks
   const regionParam = searchParams.get('region') || (pkg?.regions[0] || 'himachal');
   const destString = searchParams.get('dest') || (pkg?.destinations.join(',') || '');
@@ -57,8 +72,8 @@ export const PackageDetailPage: React.FC = () => {
     const sameParam = searchParams.get('same') !== '0';
     const cabParam = searchParams.get('cab') || 'sedan';
     const pickupParam = searchParams.get('pickup') || fromParam;
-    const dropParam = searchParams.get('drop') || fromParam;
-    const mealParam = (searchParams.get('meal') as any) || 'breakfast';
+    const dropParam = pickupParam;
+    const mealParam = (searchParams.get('meal') as any) || 'breakfast-dinner';
     const addonsParam = searchParams.get('addons') ? searchParams.get('addons')!.split(',').filter(Boolean) : [];
     const extraNightsParam = parseInt(searchParams.get('nights') || '0', 10);
 
@@ -176,8 +191,174 @@ export const PackageDetailPage: React.FC = () => {
     }
   }, [pkg]);
 
+  // Helper to allocate nights per destination
+  const getNightsAllocatedForDest = useCallback(
+    (destId: string): number => {
+      if (!pkg) return 2;
+      const totalNights = pkg.nights + selection.extraNights;
+      if (pkg.destinations.length === 1) return totalNights;
+      if (destId === 'manali') return Math.max(2, totalNights - 2);
+      if (destId === 'shimla') return 2;
+      if (destId === 'kasol') return 2;
+      return Math.max(1, Math.floor(totalNights / pkg.destinations.length));
+    },
+    [pkg, selection.extraNights]
+  );
+
+  // Load approved DB hotels (or Demo Categories for non-DB destinations)
+  useEffect(() => {
+    if (!pkg) return;
+    let active = true;
+    const initLoading: Record<string, { hotels: PublicHotel[]; usesDatabase: boolean; loading: boolean }> = {};
+    pkg.destinations.forEach(d => {
+      initLoading[d] = { hotels: [], usesDatabase: false, loading: true };
+    });
+    setHotelsByDest(initLoading);
+
+    Promise.all(
+      pkg.destinations.map(async destId => {
+        const result = await fetchApprovedHotelsByDestination(destId);
+        return { destId, result };
+      })
+    ).then(results => {
+      if (!active) return;
+      const nextMap: Record<string, { hotels: PublicHotel[]; usesDatabase: boolean; loading: boolean }> = {};
+      const nextWarnings: Record<string, string> = {};
+
+      results.forEach(({ destId, result }) => {
+        nextMap[destId] = {
+          hotels: result.hotels,
+          usesDatabase: result.usesDatabase,
+          loading: false,
+        };
+      });
+
+      setHotelsByDest(nextMap);
+
+      // Validate currently selected hotels against approved DB list
+      setSelection(prev => {
+        const updatedHotels = { ...prev.hotels };
+        let changed = false;
+
+        results.forEach(({ destId, result }) => {
+          if (!result.usesDatabase) return;
+          const currentChoice = updatedHotels[destId];
+          const urlHotelSlug = searchParams.get(`hotel_${destId}`);
+          const targetSlugOrId = urlHotelSlug || currentChoice?.hotelId;
+
+          const matched = result.hotels.find(
+            h => h.slug === targetSlugOrId || h.id === targetSlugOrId
+          );
+
+          if (!matched) {
+            if (urlHotelSlug) {
+              nextWarnings[destId] =
+                `Selected hotel "${urlHotelSlug}" for ${destId.toUpperCase()} is no longer approved or available. Please choose an approved hotel below.`;
+            }
+            if (result.hotels[0]) {
+              updatedHotels[destId] = { hotelId: result.hotels[0].slug, roomId: 'standard' };
+              changed = true;
+            }
+          } else if (updatedHotels[destId]?.hotelId !== matched.slug) {
+            updatedHotels[destId] = { hotelId: matched.slug, roomId: 'standard' };
+            changed = true;
+          }
+        });
+
+        setUnapprovedWarnings(nextWarnings);
+        return changed ? { ...prev, hotels: updatedHotels } : prev;
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [pkg, searchParams]);
+
+  // Fetch server-computed stay pricing whenever DB-backed hotel or party/dates change
+  useEffect(() => {
+    if (!pkg) return;
+    let active = true;
+
+    const dbDests = pkg.destinations.filter(d => hotelsByDest[d]?.usesDatabase);
+    if (dbDests.length === 0) {
+      setServerPricesByDest({});
+      return;
+    }
+
+    const mealParamForServer =
+      selection.meal === 'breakfast-dinner'
+        ? 'breakfast_dinner'
+        : selection.meal === 'breakfast'
+        ? 'breakfast'
+        : 'room_only';
+
+    Promise.all(
+      dbDests.map(async destId => {
+        const choice = selection.hotels[destId];
+        const approvedList = hotelsByDest[destId]?.hotels || [];
+        const matched = approvedList.find(
+          h => h.slug === choice?.hotelId || h.id === choice?.hotelId
+        );
+        if (!matched) return { destId, res: null };
+
+        try {
+          const priceRes = await fetchServerHotelPrice({
+            hotelSlug: matched.slug,
+            nights: getNightsAllocatedForDest(destId),
+            rooms: selection.search.rooms,
+            adults: selection.search.adults,
+            children: selection.search.children,
+            mealPlan: mealParamForServer,
+            checkInDate: selection.search.date || undefined,
+          });
+          return { destId, res: priceRes };
+        } catch {
+          return {
+            destId,
+            res: {
+              status: 'quote_on_request',
+              hotelSlug: matched.slug,
+              hotelName: matched.name,
+              customerStayPrice: null,
+              currency: 'INR',
+              message: 'Quote on request — unable to reach pricing server.',
+            } as ServerHotelPriceResult,
+          };
+        }
+      })
+    ).then(entries => {
+      if (!active) return;
+      const nextPrices: Record<string, ServerHotelPriceResult | null> = {};
+      entries.forEach(e => {
+        nextPrices[e.destId] = e.res;
+      });
+      setServerPricesByDest(nextPrices);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [
+    pkg,
+    hotelsByDest,
+    selection.hotels,
+    selection.meal,
+    selection.search.rooms,
+    selection.search.adults,
+    selection.search.children,
+    selection.search.date,
+    getNightsAllocatedForDest,
+  ]);
+
   // 5. Handlers for Customisation Actions
   const handleSelectHotel = (destId: string, hotelId: string, roomId: string) => {
+    setUnapprovedWarnings(prev => {
+      if (!prev[destId]) return prev;
+      const copy = { ...prev };
+      delete copy[destId];
+      return copy;
+    });
     setSelection(prev => {
       const updatedHotels = { ...prev.hotels, [destId]: { hotelId, roomId } };
       return { ...prev, hotels: updatedHotels };
@@ -186,10 +367,13 @@ export const PackageDetailPage: React.FC = () => {
 
   const handleChangeComfortPreference = (tier: 'comfort' | 'premium' | 'luxury' | 'recommend') => {
     setSelection(prev => {
-      const updatedHotels: Record<string, { hotelId: string; roomId: string }> = {};
+      const updatedHotels = { ...prev.hotels };
       const relevantDests = pkg?.destinations || ['shimla', 'manali'];
 
       relevantDests.forEach(d => {
+        // Never overwrite individually picked approved DB hotels when toggling demo comfort tiers
+        if (hotelsByDest[d]?.usesDatabase) return;
+
         const destHotels = getHotelsForDestination(d);
         let match = destHotels[0];
         if (tier === 'premium') {
@@ -246,10 +430,140 @@ export const PackageDetailPage: React.FC = () => {
   // 6. Pricing Math & Cost Breakdown Engine
   const travellersCount = selection.search.adults + selection.search.children;
 
-  const { perPersonPrice, partyTotalPrice, breakdown } = useMemo(() => {
-    if (!pkg) return { perPersonPrice: 0, partyTotalPrice: 0, breakdown: [] };
+  const { perPersonPrice, partyTotalPrice, breakdown, manualQuoteNotice } = useMemo(() => {
+    if (!pkg) return { perPersonPrice: 0, partyTotalPrice: 0, breakdown: [], manualQuoteNotice: null as string | null };
 
-    // Baseline calculation
+    const activeDbDests = pkg.destinations.filter(d => hotelsByDest[d]?.usesDatabase);
+    const hasDbDestinations = activeDbDests.length > 0;
+
+    // Check if any DB stay returned manual quote / quote on request
+    for (const d of activeDbDests) {
+      const sp = serverPricesByDest[d];
+      if (sp && sp.status !== 'priced') {
+        return {
+          perPersonPrice: 0,
+          partyTotalPrice: 0,
+          breakdown: [],
+          manualQuoteNotice: sp.message || 'Custom manual quote required for selected hotel dates/occupancy.',
+        };
+      }
+    }
+
+    const chosenVehicle = VEHICLE_OPTIONS.find(v => v.id === selection.cab.vehicleId);
+    const chosenMealPlan = MEAL_PLANS.find(m => m.id === selection.meal);
+    const childDiscountRate = (pkg.childRule.childDiscountPercent || 50) / 100;
+    const weightedGuests = Math.max(1, selection.search.adults + selection.search.children * childDiscountRate);
+
+    if (hasDbDestinations && activeDbDests.every(d => serverPricesByDest[d]?.status === 'priced')) {
+      const items: PriceBreakdownItem[] = [];
+      let totalParty = 0;
+
+      // 1. Base Cab & Logistics share (per-person cab rate weighted across party)
+      const cabPerPerson =
+        pkg.cabOnlyPriceTable[selection.pickup] || pkg.cabOnlyPriceTable.delhi || 6500;
+      const cabPartyTotal = Math.round(cabPerPerson * weightedGuests);
+      totalParty += cabPartyTotal;
+      items.push({
+        label: `Private Cab Base (${pkg.duration})`,
+        amount: Math.round(cabPartyTotal / Math.max(1, travellersCount)),
+      });
+
+      // 2. Non-DB Demo destination stays (proportional share if mixed route like Shimla + Manali)
+      const nonDbDests = pkg.destinations.filter(d => !hotelsByDest[d]?.usesDatabase);
+      if (nonDbDests.length > 0) {
+        const nonDbNights = nonDbDests.reduce((sum, d) => sum + getNightsAllocatedForDest(d), 0);
+        const totalPkgNights = Math.max(1, pkg.nights + selection.extraNights);
+        const fullCalc = calculatePackagePrice(pkg, {
+          pickup: selection.pickup,
+          comfort: selection.comfortPreference === 'recommend' ? 'comfort' : selection.comfortPreference,
+          packageType: 'cab-stay',
+          adults: selection.search.adults,
+          children: selection.search.children,
+          rooms: selection.search.rooms,
+        });
+        const fullStayShare = Math.max(0, (fullCalc.partyTotal || 0) - cabPartyTotal);
+        let demoStayTotal = Math.round(fullStayShare * (nonDbNights / totalPkgNights));
+
+        nonDbDests.forEach(destId => {
+          const choice = selection.hotels[destId];
+          const destHotels = getHotelsForDestination(destId);
+          const chosenHotel = destHotels.find(h => h.id === choice?.hotelId);
+          if (chosenHotel) {
+            demoStayTotal += Math.round(chosenHotel.priceDiffPerPerson * weightedGuests);
+            const chosenRoom = chosenHotel.rooms.find(r => r.id === choice?.roomId);
+            if (chosenRoom) {
+              demoStayTotal += Math.round(chosenRoom.priceDiffPerPerson * weightedGuests);
+            }
+          }
+        });
+
+        totalParty += demoStayTotal;
+        items.push({
+          label: `Demo Category Stay (${nonDbDests.map(d => d.toUpperCase()).join(', ')})`,
+          amount: Math.round(demoStayTotal / Math.max(1, travellersCount)),
+        });
+      }
+
+      // 3. DB-Backed Approved Hotels (server-computed stay total, NEVER supplier rates)
+      activeDbDests.forEach(destId => {
+        const sp = serverPricesByDest[destId]!;
+        const stayAmount = sp.customerStayPrice || 0;
+        totalParty += stayAmount;
+        items.push({
+          label: `Verified Stay (${sp.hotelName})`,
+          amount: Math.round(stayAmount / Math.max(1, travellersCount)),
+        });
+      });
+
+      // 4. Vehicle Upgrade
+      if (chosenVehicle && chosenVehicle.priceDiffTotal > 0) {
+        totalParty += chosenVehicle.priceDiffTotal;
+        items.push({
+          label: `Cab Upgrade: ${chosenVehicle.category}`,
+          amount: Math.round(chosenVehicle.priceDiffTotal / Math.max(1, travellersCount)),
+        });
+      }
+
+      // 5. Meal Plan Adjustment
+      if (chosenMealPlan && chosenMealPlan.perPersonPerDayDiff !== 0) {
+        const mealDiffTotal = Math.round(chosenMealPlan.perPersonPerDayDiff * pkg.nights * weightedGuests);
+        totalParty += mealDiffTotal;
+        items.push({
+          label: `Meal Plan: ${chosenMealPlan.name}`,
+          amount: Math.round(mealDiffTotal / Math.max(1, travellersCount)),
+        });
+      }
+
+      // 6. Add-ons
+      selection.addons.forEach(addonId => {
+        const addon = AVAILABLE_ADDONS.find(a => a.id === addonId);
+        if (addon) {
+          if (addon.priceFlat) {
+            totalParty += addon.priceFlat;
+            items.push({
+              label: `Add-on: ${addon.name}`,
+              amount: Math.round(addon.priceFlat / Math.max(1, travellersCount)),
+            });
+          } else if (addon.pricePerPerson) {
+            const addonTot = Math.round(addon.pricePerPerson * weightedGuests);
+            totalParty += addonTot;
+            items.push({
+              label: `Add-on: ${addon.name}`,
+              amount: addon.pricePerPerson,
+            });
+          }
+        }
+      });
+
+      return {
+        perPersonPrice: Math.round(totalParty / Math.max(1, travellersCount)),
+        partyTotalPrice: Math.round(totalParty),
+        breakdown: items,
+        manualQuoteNotice: null as string | null,
+      };
+    }
+
+    // Standard demo calculation when no DB destination is loaded
     const baseCalc = calculatePackagePrice(pkg, {
       pickup: selection.pickup,
       comfort: selection.comfortPreference === 'recommend' ? 'comfort' : selection.comfortPreference,
@@ -268,9 +582,8 @@ export const PackageDetailPage: React.FC = () => {
     ];
 
     let perPersonAdditions = 0;
-    let flatAdditions = 0;
 
-    // A. Hotel Upgrades
+    // A. Hotel Upgrades (demo destinations)
     let totalHotelDiff = 0;
     Object.entries(selection.hotels).forEach(([destId, choice]) => {
       const destHotels = getHotelsForDestination(destId);
@@ -293,7 +606,6 @@ export const PackageDetailPage: React.FC = () => {
     }
 
     // B. Vehicle Upgrade
-    const chosenVehicle = VEHICLE_OPTIONS.find(v => v.id === selection.cab.vehicleId);
     if (chosenVehicle && chosenVehicle.priceDiffTotal > 0) {
       const perPaxVehicle = Math.round(chosenVehicle.priceDiffTotal / Math.max(1, travellersCount));
       items.push({
@@ -304,7 +616,6 @@ export const PackageDetailPage: React.FC = () => {
     }
 
     // C. Meal Plan Adjustment
-    const chosenMealPlan = MEAL_PLANS.find(m => m.id === selection.meal);
     if (chosenMealPlan && chosenMealPlan.perPersonPerDayDiff !== 0) {
       const mealDiff = chosenMealPlan.perPersonPerDayDiff * pkg.nights;
       items.push({
@@ -319,7 +630,6 @@ export const PackageDetailPage: React.FC = () => {
       const addon = AVAILABLE_ADDONS.find(a => a.id === addonId);
       if (addon) {
         if (addon.priceFlat) {
-          flatAdditions += addon.priceFlat;
           const perPaxAddon = Math.round(addon.priceFlat / Math.max(1, travellersCount));
           items.push({
             label: `Add-on: ${addon.name}`,
@@ -337,20 +647,25 @@ export const PackageDetailPage: React.FC = () => {
     });
 
     const finalPerPerson = baselinePerPerson + perPersonAdditions;
-    
-    // Child discount
-    const childDiscountRate = (pkg.childRule.childDiscountPercent || 50) / 100;
     const finalPartyTotal = Math.round(
       finalPerPerson * selection.search.adults +
-      finalPerPerson * (selection.search.children * childDiscountRate)
+        finalPerPerson * (selection.search.children * childDiscountRate)
     );
 
     return {
       perPersonPrice: finalPerPerson,
       partyTotalPrice: finalPartyTotal,
       breakdown: items,
+      manualQuoteNotice: null as string | null,
     };
-  }, [pkg, selection, travellersCount]);
+  }, [
+    pkg,
+    selection,
+    travellersCount,
+    hotelsByDest,
+    serverPricesByDest,
+    getNightsAllocatedForDest,
+  ]);
 
   // Early exit if package not found
   if (!pkg) {
@@ -385,11 +700,16 @@ export const PackageDetailPage: React.FC = () => {
   // Selected summaries for quote string
   const activeVehicle = VEHICLE_OPTIONS.find(v => v.id === selection.cab.vehicleId)?.name || 'Private Sedan';
   const activeMealPlan = MEAL_PLANS.find(m => m.id === selection.meal)?.name || 'Daily Breakfast';
-  const activeHotelSummary = Object.keys(selection.hotels)
+  const activeHotelSummary = pkg.destinations
     .map(dest => {
       const choice = selection.hotels[dest];
-      const hObj = getHotelsForDestination(dest).find(h => h.id === choice.hotelId);
-      return `${dest.toUpperCase()}: ${hObj?.name || 'Standard'}`;
+      const entry = hotelsByDest[dest];
+      if (entry?.usesDatabase) {
+        const dbHotel = entry.hotels.find(h => h.slug === choice?.hotelId || h.id === choice?.hotelId);
+        return `${dest.toUpperCase()}: ${dbHotel ? dbHotel.name : 'Select approved hotel'}`;
+      }
+      const hObj = getHotelsForDestination(dest).find(h => h.id === choice?.hotelId);
+      return `${dest.toUpperCase()}: ${hObj?.categoryTierLabel || 'Demo Category Stay'}`;
     })
     .join('; ');
 
@@ -578,27 +898,152 @@ export const PackageDetailPage: React.FC = () => {
           {/* LEFT COLUMN (Content & Selections) */}
           <div className="flex-1 w-full space-y-12">
             
-            {/* Top Inclusions Checklist */}
-            <div className="p-6 rounded-card border border-line-soft bg-surface space-y-3">
-              <h3 className="text-base font-bold text-text uppercase tracking-wider">
-                Holiday Inclusions & Standards
-              </h3>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-text">
-                {pkg.inclusions.map((inc, i) => (
-                  <li key={i} className="flex items-start gap-2.5">
-                    <span className="text-accent font-bold mt-0.5">✓</span>
-                    <span className="leading-relaxed">{inc}</span>
-                  </li>
-                ))}
-                <li className="flex items-start gap-2.5">
-                  <span className="text-accent font-bold mt-0.5">✓</span>
-                  <span className="leading-relaxed">All toll taxes, state road taxes & driver night allowances included</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-accent font-bold mt-0.5">✓</span>
-                  <span className="leading-relaxed">Dedicated local trip coordinator support on the ground</span>
-                </li>
-              </ul>
+            {/* Pricing Basis & Customise Days/Locations Callout */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 sm:p-5 rounded-card border border-notice-line bg-notice-bg text-xs sm:text-sm text-[#5B4710] space-y-1.5">
+                <strong className="font-bold text-[#44350B] block">
+                  Pickup Pricing Basis &amp; Same Ending Location
+                </strong>
+                <p className="leading-relaxed">
+                  Package prices displayed on this site apply to pickup &amp; same-city drop from{' '}
+                  <strong>Delhi or Chandigarh</strong>. Pickups from any other city or state are welcome — your final quote will reflect the adjusted route tariff.
+                </p>
+              </div>
+
+              <div className="p-4 sm:p-5 rounded-card border border-accent/25 bg-accent/5 text-xs sm:text-sm text-text space-y-2">
+                <strong className="font-bold text-accent block">
+                  Want Extra Days or Custom Locations?
+                </strong>
+                <p className="text-text-2 leading-relaxed">
+                  You can add extra nights, nearby detours, or new destinations anytime — just call or WhatsApp us and we will tailor this entire itinerary for you.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-0.5">
+                  <a
+                    href={`tel:${SITE_CONFIG.displayPhone.replace(/\s+/g, '')}`}
+                    className="inline-flex items-center px-3 py-1.5 rounded-btn bg-accent text-white text-xs font-semibold hover:bg-accent-hover transition-colors"
+                  >
+                    Call {SITE_CONFIG.displayPhone}
+                  </a>
+                  <a
+                    href={`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(
+                      `Hi ${SITE_CONFIG.brandName}, I want to customize "${pkg.name}" with extra days / locations.`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center px-3 py-1.5 rounded-btn border border-line bg-white text-text text-xs font-semibold hover:border-text transition-colors"
+                  >
+                    Customize on WhatsApp
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* Company Inclusions vs Exclusions & Extra KM Policy */}
+            <div className="p-6 rounded-card border border-line-soft bg-surface space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line-soft">
+                <h3 className="text-base font-bold text-text uppercase tracking-wider">
+                  What Company Provides vs Not Included
+                </h3>
+                <span className="text-xs font-semibold text-accent">
+                  Ending Location: Same as Pickup City
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                {/* Included */}
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-accent">
+                    ✓ Provided by AadiYatra (Included)
+                  </h4>
+                  <ul className="space-y-2 text-text leading-relaxed">
+                    <li className="flex items-start gap-2">
+                      <span className="text-accent font-bold mt-0.5">✓</span>
+                      <span>
+                        <strong>Verified Category Hotels:</strong> Stays in your chosen category (exact hotel names emailed in your confirmed <strong>Itinerary PDF</strong>).
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-accent font-bold mt-0.5">✓</span>
+                      <span>
+                        <strong>Daily Breakfast &amp; Dinner:</strong> Fresh meals at your hotel (default MAP plan; Lunch not included).
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-accent font-bold mt-0.5">✓</span>
+                      <span>
+                        <strong>Private Transport Mentioned:</strong> Dedicated cab from pickup to same-city drop, including <strong>parking at sightseeing locations, highway tolls &amp; interstate taxes</strong>.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-accent font-bold mt-0.5">✓</span>
+                      <span>
+                        <strong>1 Packaged Water Bottle / Person / Day:</strong> Provided daily inside the cab.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-accent font-bold mt-0.5">✓</span>
+                      <span>
+                        <strong>Driver-cum-Trip Coordinator:</strong> Covers and assists at every sightseeing point (Mall Road drops, temples, viewpoints). Dedicated specialist guides inside sites can be hired directly by guests at their own cost.
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+
+                {/* Not Included */}
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-danger">
+                    ✕ Not Included (Direct Guest Expense)
+                  </h4>
+                  <ul className="space-y-2 text-text-2 leading-relaxed">
+                    <li className="flex items-start gap-2">
+                      <span className="text-danger font-bold mt-0.5">✕</span>
+                      <span>
+                        <strong>Lunch &amp; Daytime Café Meals:</strong> Lunch is not included in the package.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-danger font-bold mt-0.5">✕</span>
+                      <span>
+                        <strong>Entry Tickets &amp; Special Passes:</strong> No tickets provided for monasteries, museums, monuments, temples, cable cars, or special NGT permits.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-danger font-bold mt-0.5">✕</span>
+                      <span>
+                        <strong>Adventure &amp; Optional Activities:</strong> Paragliding, rafting, skiing, pony rides, etc. are paid directly on spot.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-danger font-bold mt-0.5">✕</span>
+                      <span>
+                        <strong>Specialist Tour Guides:</strong> Optional walking/monument guides are self-paid by guests.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <span className="text-danger font-bold mt-0.5">✕</span>
+                      <span>
+                        <strong>Extra KM Outside Itinerary:</strong> Billed per KM depending on vehicle:{' '}
+                        <strong className="text-text">
+                          Sedan ₹12/km · MUV/SUV ₹15/km · Innova ₹19/km · Tempo ₹28/km
+                        </strong>{' '}
+                        (Selected cab: ₹{VEHICLE_OPTIONS.find(v => v.id === selection.cab.vehicleId)?.extraKmRate ?? 12}/km).
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* Important Activity & Operational Notes */}
+              <div className="p-4 rounded-input bg-white border border-line-soft text-xs text-text-2 space-y-1.5">
+                <strong className="text-text uppercase tracking-wider block">
+                  Important Activity &amp; Weather Notes
+                </strong>
+                <p className="leading-relaxed">
+                  {pkg.slug === 'dharamshala-bir-khajjiar'
+                    ? 'Bir Billing Paragliding Note: Tandem flights strictly depend on live wind direction, weather clearance, and local authority permissions. Flights may close without prior notice; AadiYatra is not responsible for weather cancellations or third-party operator refunds.'
+                    : 'Weather & Activity Dependency: Adventure activities (such as Bir Billing paragliding, Solang snow sports/ropeway, Rishikesh rafting, or high-altitude passes) depend strictly on daily weather, wind speed, and government orders. If closed or halted due to weather, the company is not responsible for activity closures or refunds.'}
+                </p>
+              </div>
             </div>
 
             {/* D. Day-by-Day Expandable Itinerary */}
@@ -611,7 +1056,10 @@ export const PackageDetailPage: React.FC = () => {
             {/* E. Hotel Selection by Destination */}
             <HotelSelectorSection
               destinations={pkg.destinations}
+              hotelsByDest={hotelsByDest}
               selectedHotels={selection.hotels}
+              unapprovedWarnings={unapprovedWarnings}
+              serverPricesByDest={serverPricesByDest}
               onSelectHotel={handleSelectHotel}
               comfortPreference={selection.comfortPreference}
               onChangeComfortPreference={handleChangeComfortPreference}
@@ -629,9 +1077,9 @@ export const PackageDetailPage: React.FC = () => {
               selectedAddons={selection.addons}
               onToggleAddon={handleToggleAddon}
               pickupCity={selection.pickup}
-              onChangePickup={c => setSelection(prev => ({ ...prev, pickup: c }))}
-              dropCity={selection.drop}
-              onChangeDrop={c => setSelection(prev => ({ ...prev, drop: c }))}
+              onChangePickup={c => setSelection(prev => ({ ...prev, pickup: c, drop: c }))}
+              dropCity={selection.pickup}
+              onChangeDrop={c => setSelection(prev => ({ ...prev, pickup: c, drop: c }))}
               availablePickups={pkg.pickups}
               travellersCount={travellersCount}
             />
@@ -644,10 +1092,11 @@ export const PackageDetailPage: React.FC = () => {
             durationText={pkg.duration}
             perPersonPrice={perPersonPrice}
             partyTotalPrice={partyTotalPrice}
+            manualQuoteNotice={manualQuoteNotice}
             travellersSummary={travellersSummaryText}
             travelDate={selection.search.date}
             pickupCity={selection.pickup}
-            dropCity={selection.drop}
+            dropCity={selection.pickup}
             vehicleName={activeVehicle}
             mealPlanName={activeMealPlan}
             hotelSummary={activeHotelSummary}

@@ -10,6 +10,7 @@ export interface VehicleOption {
   luggageText: string;
   description: string;
   priceDiffTotal: number; // Flat difference for the vehicle across the whole trip
+  extraKmRate: number;    // Extra KM rate if guest deviates/adds outside mentioned itinerary
   image: string;
   slides: { src: string; modelLabel: string }[];
   isPopular?: boolean;
@@ -24,6 +25,7 @@ export const VEHICLE_OPTIONS: VehicleOption[] = [
     luggageText: '2 Medium Bags (Boot space)',
     description: 'Fuel-efficient, comfortable for couples or small families with agile hill navigation.',
     priceDiffTotal: 0, // Baseline included in price
+    extraKmRate: 12,
     image: '/images/suzukuDzire.jpg',
     slides: [
       { src: '/images/suzukuDzire.jpg', modelLabel: 'Maruti Dzire' },
@@ -39,6 +41,7 @@ export const VEHICLE_OPTIONS: VehicleOption[] = [
     luggageText: '3 Bags + Roof Carrier',
     description: 'Extra legroom, elevated road clearance, and plenty of space for families with kids.',
     priceDiffTotal: 3800,
+    extraKmRate: 15,
     image: '/images/SuzukiErtigadieselvariant.jpeg',
     slides: [
       { src: '/images/SuzukiErtigadieselvariant.jpeg', modelLabel: 'Maruti Ertiga MUV' },
@@ -53,6 +56,7 @@ export const VEHICLE_OPTIONS: VehicleOption[] = [
     luggageText: '4 Large Bags + Carrier',
     description: 'The undisputed gold standard of Himalayan mountain touring. Superior suspension, rear climate control, and captain recliner seats.',
     priceDiffTotal: 8400,
+    extraKmRate: 19,
     image: '/images/innovanew.jpeg',
     slides: [
       { src: '/images/innovanew.jpeg', modelLabel: 'Toyota Innova' },
@@ -66,6 +70,7 @@ export const VEHICLE_OPTIONS: VehicleOption[] = [
     luggageText: '10+ Bags Dedicated Space',
     description: 'Dedicated high-roof tempo traveller with pushback luxury seats, panoramic windows, and individual AC vents.',
     priceDiffTotal: 14500,
+    extraKmRate: 28,
     image: '/images/ForceTempoTraveller.jpeg',
     slides: [
       { src: '/images/ForceTempoTraveller.jpeg', modelLabel: 'Force Tempo Traveller' },
@@ -84,25 +89,25 @@ export interface MealPlanOption {
 
 export const MEAL_PLANS: MealPlanOption[] = [
   {
-    id: 'room-only',
-    name: 'Room Only (No Meals)',
-    badge: 'Save ₹400 / day',
-    perPersonPerDayDiff: -400,
-    description: 'Total freedom to explore mountain cafes and local roadside dhabas for every meal.',
+    id: 'breakfast-dinner',
+    name: 'Breakfast + Dinner Included (MAP)',
+    badge: 'Included in Package',
+    perPersonPerDayDiff: 0,
+    description: 'Hot breakfast & freshly prepared evening dinner at your hotel (Lunch excluded).',
   },
   {
     id: 'breakfast',
-    name: 'Daily Breakfast Included (CP)',
-    badge: 'Included in Base',
-    perPersonPerDayDiff: 0,
-    description: 'Fresh, hot breakfast prepared daily at your hotel before heading out for sightseeing.',
+    name: 'Daily Breakfast Only (CP)',
+    badge: 'Save ₹350 / day',
+    perPersonPerDayDiff: -350,
+    description: 'Morning breakfast at your hotel; explore mountain cafes for lunch & dinner.',
   },
   {
-    id: 'breakfast-dinner',
-    name: 'Breakfast + Dinner Included (MAP)',
-    badge: '+₹750 / day',
-    perPersonPerDayDiff: 750,
-    description: 'Hot breakfast plus full evening buffet or multi-course dinner waiting for you after a long day in the hills.',
+    id: 'room-only',
+    name: 'Room Only (No Meals)',
+    badge: 'Save ₹700 / day',
+    perPersonPerDayDiff: -700,
+    description: 'Total freedom to dine at mountain cafes and local dhabas for all meals.',
   },
 ];
 

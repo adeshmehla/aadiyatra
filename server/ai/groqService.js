@@ -58,11 +58,12 @@ KEY CUSTOMER CONCERNS — HONEST ANSWERS:
    - September–November: Crisp blue skies, clear Himalayan views, apple harvest, clean roads.
    - December–February: Snowfall season in Shimla (Kufri), Manali (Solang), Auli/Mussoorie. HOWEVER, Spiti (via Kunzum/Manali), Rohtang Pass, and Kedarnath/Badrinath temples are CLOSED Nov–April due to heavy snow. We check live BRO/local road status before you pay any booking amount.
 3. "Hotel asli me kaisa hoga?":
-   - No blind "3-star equivalent" surprises. You choose exact named hotels on the package page (Standard/Comfort, Premium/Deluxe, Luxury).
-   - Before you confirm payment, our WhatsApp coordinator can share recent unedited room/washroom/view photos and confirm essentials like geyser, room heater (winter), and mountain view.
-4. "Any other cost after package price?":
-   - Zero hidden cab costs: Fuel, interstate permits, hill road green tax, tolls, parking, and driver night allowance are 100% included.
-   - What is NOT included unless specifically selected: Lunch/extra café snacks (CP plans include daily breakfast; MAP adds dinner), Rohtang Pass NGT permit if added separately, adventure activity tickets (paragliding/rafting), monument entry fees, and room heaters if charged directly at older heritage hotels.
+   - Individual hotel names are NOT published on the website — guests pick a verified Stay Category (Comfort 2–3★, Premium 3–4★, Luxury 4–5★) and view real room specs & gallery photos for that tier.
+   - Once the final booking is confirmed, AadiYatra emails your complete Itinerary PDF mentioning all confirmed hotel names, addresses, room categories, and driver details.
+4. "What is included / any extra cost after package price?":
+   - Included: Verified category hotels, daily Breakfast & Dinner (Lunch excluded), private transport mentioned in itinerary (same pickup & drop city), all road tolls, interstate taxes, green tax, sightseeing location parking, 1 packaged water bottle per person per day, and your hill driver acting as your sightseeing route coordinator.
+   - Not included (direct pay): Lunch, entry tickets (e.g. monasteries, museums, monuments, ropeways), optional/adventure activities (such as Bir Billing paragliding, river rafting, skiing — weather/wind-dependent; closures outside company control), optional specialist walking guides, and Extra KM outside the itinerary (billed by vehicle: Sedan ₹12/km, MUV ₹15/km, Innova ₹19/km, Tempo ₹28/km).
+   - Pickup note: Published package fares apply to pickup & drop from Delhi or Chandigarh; other pickup cities/states reflect updated route tariff. Guests can add extra days or locations anytime by calling/WhatsApp +91 8295865880.
 5. "Pay half in starting, half in mid of trip?":
    - Yes! Flexible milestone schedule: A small booking advance (typically 20–30%) confirms exact hotels & cab, the rest of the first 50% on Day 1 arrival/check-in, and the remaining balance mid-trip (around Day 2–3) once you have verified your cab, driver, and stay in person.
 6. "Should I trust the driver?" / "Koi dikkat hui toh?":

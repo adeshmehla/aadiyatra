@@ -13,6 +13,7 @@ interface PricingBookingPanelProps {
   durationText: string;
   perPersonPrice: number;
   partyTotalPrice: number;
+  manualQuoteNotice?: string | null;
   travellersSummary: string;
   travelDate: string;
   pickupCity: string;
@@ -30,6 +31,7 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
   durationText,
   perPersonPrice,
   partyTotalPrice,
+  manualQuoteNotice,
   travellersSummary,
   travelDate,
   pickupCity,
@@ -44,7 +46,7 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [showBreakdownModal, setShowBreakdownModal] = useState(false);
 
-  const whatsappMessage = `Hi ${SITE_CONFIG.brandName}, I am reviewing the "${packageName}" (${durationText}).\n\n• Pickup/Drop: ${pickupCity} to ${dropCity}\n• Travel Date: ${travelDate || 'Flexible'}\n• Party: ${travellersSummary}\n• Estimated Total: ₹${perPersonPrice.toLocaleString('en-IN')} / person (₹${partyTotalPrice.toLocaleString('en-IN')} total)\n• Customisations: ${selectedSummary}\n\nPlease verify live room availability and share next steps.`;
+  const whatsappMessage = `Hi ${SITE_CONFIG.brandName}, I am reviewing the "${packageName}" (${durationText}).\n\n• Pickup/Drop: ${pickupCity} to ${dropCity}\n• Travel Date: ${travelDate || 'Flexible'}\n• Party: ${travellersSummary}\n• ${manualQuoteNotice ? `Pricing Status: ${manualQuoteNotice}` : `Estimated Total: ₹${perPersonPrice.toLocaleString('en-IN')} / person (₹${partyTotalPrice.toLocaleString('en-IN')} total)`}\n• Customisations: ${selectedSummary}\n\nPlease verify live room availability and share next steps.`;
 
   return (
     <>
@@ -57,17 +59,26 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
             <span className="text-xs font-bold text-text-2 uppercase tracking-wider block">
               Transparent Holiday Pricing
             </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold text-text tabular-nums tracking-tight">
-                ₹{perPersonPrice.toLocaleString('en-IN')}
-              </span>
-              <span className="text-sm font-normal text-text-2">
-                / person
-              </span>
-            </div>
-            <p className="text-sm text-text-2 font-medium">
-              Party Total: <strong className="text-text tabular-nums">₹{partyTotalPrice.toLocaleString('en-IN')}</strong> for {travellersSummary}
-            </p>
+            {manualQuoteNotice ? (
+              <div className="p-3 rounded-input bg-notice-bg border border-notice-line text-sm text-[#5B4710] space-y-1">
+                <strong className="font-bold text-base block">Custom Quote Required</strong>
+                <p className="text-xs leading-relaxed">{manualQuoteNotice}</p>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-extrabold text-text tabular-nums tracking-tight">
+                    ₹{perPersonPrice.toLocaleString('en-IN')}
+                  </span>
+                  <span className="text-sm font-normal text-text-2">
+                    / person
+                  </span>
+                </div>
+                <p className="text-sm text-text-2 font-medium">
+                  Party Total: <strong className="text-text tabular-nums">₹{partyTotalPrice.toLocaleString('en-IN')}</strong> for {travellersSummary}
+                </p>
+              </>
+            )}
           </div>
 
           {/* Itemized Cost Breakdown Box */}
@@ -109,17 +120,21 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
               <strong className="text-text font-semibold text-right">{mealPlanName}</strong>
             </div>
             <div className="flex items-start justify-between gap-2">
-              <span className="text-text-3">Pickup / Drop:</span>
-              <strong className="text-text font-semibold text-right capitalize">{pickupCity} → {dropCity}</strong>
+              <span className="text-text-3">Pickup / Ending:</span>
+              <strong className="text-text font-semibold text-right capitalize">{pickupCity} (Same Drop City)</strong>
             </div>
             <div className="flex items-start justify-between gap-2">
-              <span className="text-text-3">Stays:</span>
+              <span className="text-text-3">Stay Tiers:</span>
               <strong className="text-text font-semibold text-right">{hotelSummary}</strong>
             </div>
           </div>
 
+          <p className="text-[11px] text-[#5B4710] bg-notice-bg border border-notice-line rounded-input px-3 py-2 leading-snug">
+            <strong>Delhi / Chandigarh Rate Basis:</strong> Shown fare applies to Delhi or Chandigarh pickup &amp; drop. Different pickup cities/states will reflect updated distance pricing.
+          </p>
+
           {/* Primary Action Buttons */}
-          <div className="space-y-2.5 pt-2">
+          <div className="space-y-2.5 pt-1">
             <a
               href={`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`}
               target="_blank"
@@ -143,8 +158,8 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
 
           {/* Reassurance Guarantee Footer */}
           <div className="pt-2 text-center text-xs text-text-3 space-y-1">
-            <p>✓ 100% verified private cab & hotel allocation</p>
-            <p>✓ No hidden parking, toll or driver night charges</p>
+            <p>✓ Hotels (PDF sent on confirm), Breakfast &amp; Dinner, Tolls &amp; Parking</p>
+            <p>✓ Lunch, activity &amp; entry tickets (e.g. monasteries) excluded</p>
           </div>
 
         </div>
@@ -154,15 +169,24 @@ export const PricingBookingPanel: React.FC<PricingBookingPanelProps> = ({
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-line-soft px-3 sm:px-4 py-3 safe-pb shadow-sh-2">
         <div className="container-page flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex items-baseline gap-1">
-              <span className="text-lg sm:text-xl font-extrabold text-text tabular-nums">
-                ₹{perPersonPrice.toLocaleString('en-IN')}
-              </span>
-              <span className="text-xs text-text-2 font-normal">/ pax</span>
-            </div>
-            <p className="text-xs text-text-2 font-medium truncate">
-              Total: <strong className="text-text tabular-nums">₹{partyTotalPrice.toLocaleString('en-IN')}</strong>
-            </p>
+            {manualQuoteNotice ? (
+              <div>
+                <span className="text-sm font-bold text-text block">Quote on Request</span>
+                <p className="text-xs text-text-2 truncate">Request free quote for stay dates/occupancy</p>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-lg sm:text-xl font-extrabold text-text tabular-nums">
+                    ₹{perPersonPrice.toLocaleString('en-IN')}
+                  </span>
+                  <span className="text-xs text-text-2 font-normal">/ pax</span>
+                </div>
+                <p className="text-xs text-text-2 font-medium truncate">
+                  Total: <strong className="text-text tabular-nums">₹{partyTotalPrice.toLocaleString('en-IN')}</strong>
+                </p>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">

@@ -125,45 +125,57 @@ export const CustomizationModules: React.FC<CustomizationModulesProps> = ({
       <section id="pickup-selection" className="space-y-4 scroll-mt-24">
         <div>
           <h2 className="text-2xl sm:text-3xl font-semibold text-text tracking-tight">
-            Pickup & Drop Cities
+            Pickup &amp; Ending Location
           </h2>
           <p className="mt-1 text-base text-text-2">
-            Your chauffeur arrives directly at your chosen airport terminal, railway platform, or doorstep.
+            Your chauffeur picks you up and drops you back at your chosen starting city (doorstep, station, or airport).
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-5 rounded-card border border-line-soft bg-surface">
-          <div>
-            <label htmlFor="pkg-pickup-select" className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-2">
-              Pickup Location
-            </label>
-            <CustomSelect
-              id="pkg-pickup-select"
-              value={pickupCity}
-              onChange={onChangePickup}
-              options={availablePickups.map(p => ({
-                value: p,
-                label: p.charAt(0).toUpperCase() + p.slice(1),
-                description: 'Airport / Railway Station / Doorstep',
-              }))}
-            />
+        <div className="p-5 rounded-card border border-line-soft bg-surface space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="pkg-pickup-select" className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-2">
+                Starting Pickup Hub
+              </label>
+              <CustomSelect
+                id="pkg-pickup-select"
+                value={pickupCity}
+                onChange={val => {
+                  onChangePickup(val);
+                  onChangeDrop(val);
+                }}
+                options={availablePickups.map(p => ({
+                  value: p,
+                  label: p === 'other' ? 'Other City / State (Mention in Quote Form)' : p.charAt(0).toUpperCase() + p.slice(1),
+                  description:
+                    p === 'delhi' || p === 'chandigarh'
+                      ? 'Standard package tariff hub'
+                      : 'Custom distance pricing applies',
+                }))}
+              />
+            </div>
+
+            <div>
+              <span className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-2">
+                Ending / Drop Location
+              </span>
+              <div className="w-full min-h-[48px] px-4 rounded-input border border-line bg-white/80 flex items-center justify-between text-sm text-text">
+                <span className="font-semibold capitalize">
+                  {(dropCity || pickupCity) === 'other'
+                    ? 'Same as Pickup City & State'
+                    : `${dropCity || pickupCity} (Same as Pickup)`}
+                </span>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-pill bg-accent/10 text-accent shrink-0">
+                  Same Return City
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div>
-            <label htmlFor="pkg-drop-select" className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-2">
-              Drop-off Location
-            </label>
-            <CustomSelect
-              id="pkg-drop-select"
-              value={dropCity}
-              onChange={onChangeDrop}
-              options={availablePickups.map(p => ({
-                value: p,
-                label: p.charAt(0).toUpperCase() + p.slice(1),
-                description: 'Airport / Railway Station / Doorstep',
-              }))}
-            />
-          </div>
+          <p className="text-xs text-[#5B4710] bg-notice-bg border border-notice-line rounded-input px-3.5 py-2.5 leading-relaxed">
+            <strong>Delhi &amp; Chandigarh Pricing Note:</strong> Package prices listed online apply to pickup &amp; return in <strong>Delhi or Chandigarh</strong>. You can book from any other city &amp; state via the Quote Form or Call/WhatsApp — your final price will reflect the exact pickup distance.
+          </p>
         </div>
       </section>
 

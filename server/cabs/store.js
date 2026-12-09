@@ -1367,23 +1367,31 @@ export async function adminUpdateBooking(bookingId, adminUser, updates) {
 export async function createPackageInquiry(body) {
   const name = String(body.name || '').trim();
   const phone = String(body.phone || '').trim();
+  const cleanEmail = String(body.email || '').trim();
   if (!name || phone.replace(/\D/g, '').length < 8) {
     return { ok: false, status: 400, error: 'Name and valid phone number are required.' };
   }
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { ok: false, status: 400, error: 'Please enter a valid email address so we can send your quote & itinerary PDF.' };
+  }
+
+  const rawPerPerson = Number(body.pricePerPerson);
+  const rawTotal = Number(body.totalPartyPrice);
 
   const inquiry = {
     id: `inq-${crypto.randomUUID().slice(0, 8)}`,
     packageName: String(body.packageName || 'Himalayan Package'),
     durationText: String(body.durationText || ''),
     pickupCity: String(body.pickupCity || ''),
+    dropCity: String(body.dropCity || 'Same as Pickup'),
     travelDate: String(body.travelDate || ''),
     travellersSummary: String(body.travellersSummary || ''),
-    pricePerPerson: Number(body.pricePerPerson) || 0,
-    totalPartyPrice: Number(body.totalPartyPrice) || 0,
+    pricePerPerson: Number.isFinite(rawPerPerson) && rawPerPerson >= 0 ? Math.round(rawPerPerson) : 0,
+    totalPartyPrice: Number.isFinite(rawTotal) && rawTotal >= 0 ? Math.round(rawTotal) : 0,
     selectedSummary: String(body.selectedSummary || ''),
     name,
     phone,
-    email: String(body.email || '').trim(),
+    email: cleanEmail,
     specialRequests: String(body.specialRequests || '').trim(),
     createdAt: new Date().toISOString(),
   };

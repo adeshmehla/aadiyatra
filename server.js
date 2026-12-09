@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchAvailableModels, generateTravelReply } from './server/ai/groqService.js';
 import { handleCabAndAuthRoute, sendJson as sendApiJson } from './server/cabs/router.js';
+import { handleHotelsRoute } from './server/hotels/router.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(__dirname, 'dist');
@@ -56,7 +57,7 @@ function readJsonBody(req) {
     let raw = '';
     req.on('data', chunk => {
       raw += chunk;
-      if (raw.length > 1024 * 1024) reject(new Error('Payload too large'));
+      if (raw.length > 5 * 1024 * 1024) reject(new Error('Payload too large'));
     });
     req.on('end', () => {
       try {
@@ -99,6 +100,27 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, result);
     } catch (err) {
       return sendJson(res, 500, { error: err.message || 'AI error' });
+    }
+  }
+
+  if (
+    urlPath.startsWith('/api/hotels') ||
+    urlPath === '/api/hotel-price' ||
+    urlPath.startsWith('/api/admin/hotels')
+  ) {
+    try {
+      const body = req.method === 'GET' || req.method === 'HEAD' ? {} : await readJsonBody(req);
+      const result = await handleHotelsRoute({
+        method: req.method,
+        url: req.url,
+        headers: req.headers,
+        body,
+      });
+      if (result) {
+        return sendApiJson(res, result.status, result.payload, result.headers || {});
+      }
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message || 'Server error' });
     }
   }
 

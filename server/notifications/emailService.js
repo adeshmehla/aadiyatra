@@ -227,10 +227,11 @@ export async function sendPackageInquiryEmails(inquiry) {
         subtitle: `${inquiry.name} · ${inquiry.phone}`,
         bodyHtml: `
           <p><strong>Package:</strong> ${escapeHtml(inquiry.packageName)} (${escapeHtml(inquiry.durationText)})</p>
-          <p><strong>Pickup City:</strong> ${escapeHtml(inquiry.pickupCity)}</p>
+          <p><strong>Pickup City &amp; State:</strong> ${escapeHtml(inquiry.pickupCity)}</p>
+          <p><strong>Ending / Drop Location:</strong> ${escapeHtml(inquiry.dropCity || `Same as Pickup (${inquiry.pickupCity})`)}</p>
           <p><strong>Travel Date:</strong> ${escapeHtml(inquiry.travelDate || 'Flexible')}</p>
           <p><strong>Travellers:</strong> ${escapeHtml(inquiry.travellersSummary)}</p>
-          <p><strong>Estimated Quote:</strong> ₹${Number(inquiry.pricePerPerson).toLocaleString('en-IN')} / person (₹${Number(inquiry.totalPartyPrice).toLocaleString('en-IN')} total)</p>
+          <p><strong>Reference Quote (Delhi/Chandigarh base):</strong> ₹${Number(inquiry.pricePerPerson).toLocaleString('en-IN')} / person (₹${Number(inquiry.totalPartyPrice).toLocaleString('en-IN')} total)</p>
           <p><strong>Customisations:</strong> ${escapeHtml(inquiry.selectedSummary)}</p>
           <hr style="border:none; border-top:1px solid #ebebeb; margin:16px 0;" />
           <p><strong>Name:</strong> ${escapeHtml(inquiry.name)}<br/>
@@ -251,8 +252,8 @@ export async function sendPackageInquiryEmails(inquiry) {
         subtitle: inquiry.packageName,
         bodyHtml: `
           <p>Hi ${escapeHtml(inquiry.name)},</p>
-          <p>Thank you for inquiring about <strong>${escapeHtml(inquiry.packageName)}</strong>. Our Himalayan planner will verify live room and cab availability and contact you at <strong>${escapeHtml(inquiry.phone)}</strong>.</p>
-          <p><strong>Estimated Total:</strong> ₹${Number(inquiry.totalPartyPrice).toLocaleString('en-IN')} for ${escapeHtml(inquiry.travellersSummary)}</p>
+          <p>Thank you for inquiring about <strong>${escapeHtml(inquiry.packageName)}</strong>. Our Himalayan planner will verify category hotel availability &amp; pickup route (${escapeHtml(inquiry.pickupCity)}, same ending city) and contact you at <strong>${escapeHtml(inquiry.phone)}</strong>.</p>
+          <p><strong>Reference Estimate (Delhi/Chandigarh base):</strong> ₹${Number(inquiry.totalPartyPrice).toLocaleString('en-IN')} for ${escapeHtml(inquiry.travellersSummary)}. Once your final booking is confirmed, we will email your complete <strong>Itinerary PDF</strong> containing all confirmed hotel names and cab details.</p>
         `,
       }),
     });

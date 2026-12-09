@@ -21,7 +21,6 @@ export const Header: React.FC<HeaderProps> = ({ onSelectRegion }) => {
     location.pathname.startsWith('/packages') ||
     location.pathname.startsWith('/package');
   const isBookingsRoute = location.pathname.startsWith('/my-bookings');
-  const isAdminRoute = location.pathname.startsWith('/admin');
 
   useEffect(() => {
     const handleScroll = () => {
@@ -127,16 +126,28 @@ export const Header: React.FC<HeaderProps> = ({ onSelectRegion }) => {
               My Bookings
             </Link>
             {user?.role === 'admin' && (
-              <Link
-                to="/admin/cabs"
-                className={`py-1.5 transition-colors border-b-2 ${
-                  isAdminRoute
-                    ? 'text-accent font-semibold border-accent'
-                    : 'border-transparent hover:text-accent'
-                }`}
-              >
-                Ops Console
-              </Link>
+              <>
+                <Link
+                  to="/admin/cabs"
+                  className={`py-1.5 transition-colors border-b-2 ${
+                    location.pathname.startsWith('/admin/cabs')
+                      ? 'text-accent font-semibold border-accent'
+                      : 'border-transparent hover:text-accent'
+                  }`}
+                >
+                  Ops Console
+                </Link>
+                <Link
+                  to="/admin/hotels"
+                  className={`py-1.5 transition-colors border-b-2 ${
+                    location.pathname.startsWith('/admin/hotels')
+                      ? 'text-accent font-semibold border-accent'
+                      : 'border-transparent hover:text-accent'
+                  }`}
+                >
+                  Hotels Admin
+                </Link>
+              </>
             )}
             {location.pathname === '/' && (
               <button
@@ -276,13 +287,22 @@ export const Header: React.FC<HeaderProps> = ({ onSelectRegion }) => {
                   My Cab Bookings
                 </Link>
                 {user?.role === 'admin' && (
-                  <Link
-                    to="/admin/cabs"
-                    onClick={() => setMobileDrawerOpen(false)}
-                    className="py-2 hover:text-accent transition-colors"
-                  >
-                    Operations Console
-                  </Link>
+                  <>
+                    <Link
+                      to="/admin/cabs"
+                      onClick={() => setMobileDrawerOpen(false)}
+                      className="py-2 hover:text-accent transition-colors"
+                    >
+                      Operations Console
+                    </Link>
+                    <Link
+                      to="/admin/hotels"
+                      onClick={() => setMobileDrawerOpen(false)}
+                      className="py-2 hover:text-accent transition-colors"
+                    >
+                      Hotels Admin
+                    </Link>
+                  </>
                 )}
                 {location.pathname === '/' && (
                   <button

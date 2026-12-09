@@ -21,7 +21,10 @@ export interface RoomOption {
 
 export interface HotelItem {
   id: string;
+  /** Category-level display title (exact property names are intentionally withheld until final booking PDF) */
   name: string;
+  categoryTierLabel: string;
+  partnerPoolSummary: string;
   destinationId: string;
   location: string;
   comfort: HotelComfort;
@@ -47,11 +50,14 @@ export const HOTELS: HotelItem[] = [
   // ── SHIMLA ──────────────────────────────────────────────────────────────
   {
     id: 'h-shimla-1',
-    name: 'Pine Ridge Hill Retreat',
+    name: 'Comfort Stay Category · Clean Hill Hotels',
+    categoryTierLabel: 'Comfort · 2–3 Star Equivalent',
+    partnerPoolSummary: 'Allocated from our vetted 2–3 Star Comfort partner hotels in this destination.',
     destinationId: 'shimla',
-    location: 'Near Chotta Shimla, 12 min drive to Mall Road',
+    location: 'Chotta Shimla / Mashobra / Mall Approach Zones',
     comfort: 'comfort',
-    starVerified: false,
+    starVerified: true,
+    stars: 3,
     status: 'available',
     priceDiffPerPerson: 0, // Included as baseline
     images: [
@@ -62,7 +68,7 @@ export const HOTELS: HotelItem[] = [
     amenities: ['Free High-Speed Wi-Fi', '24hr Hot Running Water', 'Daily Housekeeping', 'Mountain Valley Views', 'In-House Kitchen'],
     checkIn: '12:00 PM',
     checkOut: '11:00 AM',
-    description: 'Clean, peaceful hill property away from noisy traffic with cedar forest views and attentive local staff.',
+    description: 'Clean, peaceful Comfort-tier hill properties selected for warm bedding, reliable hot water, and quiet cedar forest surroundings. Exact hotel name shared in confirmed Itinerary PDF.',
     rooms: [
       {
         id: 'r-sh1-deluxe',
@@ -92,9 +98,11 @@ export const HOTELS: HotelItem[] = [
   },
   {
     id: 'h-shimla-2',
-    name: 'The Heritage Woods Grand',
+    name: 'Premium 3–4 Star Stay Category · Boutique Hill Resorts',
+    categoryTierLabel: 'Premium · Verified 3–4 Star',
+    partnerPoolSummary: 'Includes curated 3–4 Star boutique hill resorts & Ridge-approach stays in Shimla.',
     destinationId: 'shimla',
-    location: 'Jakhoo Hill Road, 5 min walk to Ridge Balustrade',
+    location: 'Jakhoo / Kufri Ridge / Mall Road Vicinity',
     comfort: 'premium',
     starVerified: true,
     stars: 4,
@@ -111,10 +119,10 @@ export const HOTELS: HotelItem[] = [
       '/images/shimla-image.jpg',
       '/images/hero-image.jpg',
     ],
-    amenities: ['Colonial Wooden Fireplace Lounge', 'Multi-Cuisine Dining', 'Elevator', '24hr Room Service', 'Valley View Decks'],
+    amenities: ['Lounge & Dining Hall', 'Multi-Cuisine Dining', 'Elevator / Easy Access', '24hr Room Service', 'Valley View Decks'],
     checkIn: '02:00 PM',
     checkOut: '11:00 AM',
-    description: 'Boutique colonial-style hotel featuring polished teakwood floors, quiet library lounge, and immediate proximity to Mall Road.',
+    description: 'Boutique 3–4 Star partner stays offering wooden interiors, valley decks, and convenient access to Mall Road. Exact property name shared in your confirmed Itinerary PDF.',
     rooms: [
       {
         id: 'r-sh2-heritage',
@@ -144,9 +152,11 @@ export const HOTELS: HotelItem[] = [
   },
   {
     id: 'h-shimla-3',
-    name: 'Wildflower Sanctuary & Spa',
+    name: 'Luxury Sanctuary Category · 4–5 Star Mountain Resorts',
+    categoryTierLabel: 'Luxury · 4–5 Star Resorts',
+    partnerPoolSummary: 'Allocated from our top 4–5 Star forest sanctuaries & spa estates in Shimla–Mashobra.',
     destinationId: 'shimla',
-    location: 'Mashobra Ridge, 25 min scenic drive from Shimla',
+    location: 'Mashobra Pine Belt / Scenic Shimla Heights',
     comfort: 'luxury',
     starVerified: true,
     stars: 5,
@@ -163,10 +173,10 @@ export const HOTELS: HotelItem[] = [
       '/images/hero-image.jpg',
       '/images/shimla-winter-image.jpg',
     ],
-    amenities: ['Indoor Heated Infinity Pool', 'Cedar Forest Walking Trails', 'Signature Ayurvedic Spa', 'Fine Dining Conservatory', 'Butler Service'],
+    amenities: ['Heated Lounge & Wellness Spa', 'Cedar Forest Walking Trails', 'Fine Dining Conservatory', 'Concierge Desk'],
     checkIn: '02:00 PM',
     checkOut: '12:00 PM',
-    description: 'Premier 5-star mountain sanctuary set amidst 22 acres of virgin pine forest with unobstructed Greater Himalayan peak vistas.',
+    description: 'Luxury 4–5 Star partner resorts set amidst pine forests with expansive Himalayan vistas. Confirmed property details sent in your final Itinerary PDF.',
     rooms: [
       {
         id: 'r-sh3-forest',
@@ -186,11 +196,14 @@ export const HOTELS: HotelItem[] = [
   // ── MANALI ──────────────────────────────────────────────────────────────
   {
     id: 'h-manali-1',
-    name: 'Apple Orchard Mountain Villa',
+    name: 'Comfort Stay Category · Orchard & Valley Lodges',
+    categoryTierLabel: 'Comfort · 2–3 Star Equivalent',
+    partnerPoolSummary: 'Allocated from verified 2–3 Star Comfort partner hotels in Old Manali, Aleo & Prini.',
     destinationId: 'manali',
-    location: 'Log Huts Road, Old Manali',
+    location: 'Old Manali / Aleo / Prini Scenic Belts',
     comfort: 'comfort',
-    starVerified: false,
+    starVerified: true,
+    stars: 3,
     status: 'available',
     priceDiffPerPerson: 0, // Included as baseline
     images: [
@@ -198,10 +211,10 @@ export const HOTELS: HotelItem[] = [
       '/images/solang-vally.jpg',
       '/images/kasol-paravati-velly.jpg',
     ],
-    amenities: ['Free Wi-Fi', 'Running Hot Water 24/7', 'Riverside Garden Lawn', 'Authentic Himachali Food on Order', 'Bonfire Pit'],
+    amenities: ['Free Wi-Fi', 'Running Hot Water 24/7', 'Garden Seating', 'Freshly Cooked Meals', 'Room Heater Available'],
     checkIn: '12:00 PM',
     checkOut: '11:00 AM',
-    description: 'Family-run wooden chalet surrounded by apple trees with quiet views of Rohtang peaks and bubbling Beas tributaries.',
+    description: 'Clean wooden chalets and hill hotels surrounded by orchards and mountain peaks. Confirmed hotel name included in your final booking Itinerary PDF.',
     rooms: [
       {
         id: 'r-mn1-classic',
@@ -231,9 +244,11 @@ export const HOTELS: HotelItem[] = [
   },
   {
     id: 'h-manali-2',
-    name: 'The River & Cedar Resort',
+    name: 'Premium 3–4 Star Stay Category · River & Pine Resorts',
+    categoryTierLabel: 'Premium · Verified 3–4 Star',
+    partnerPoolSummary: 'Includes curated 3–4 Star riverside & valley-view resorts around Naggar Rd & Manali.',
     destinationId: 'manali',
-    location: 'Naggar Road, Aleo, 10 min from Mall Road',
+    location: 'Naggar Road / Left Bank / Mall Approach',
     comfort: 'premium',
     starVerified: true,
     stars: 4,
@@ -250,10 +265,10 @@ export const HOTELS: HotelItem[] = [
       '/images/manalitown.jpg',
       '/images/kasol-paravati-velly.jpg',
     ],
-    amenities: ['Riverside Promenade Lawn', 'Heated Indoor Lounge', 'Multi-Cuisine Glass Restaurant', 'Game Room & Billiards', 'Express Laundry'],
+    amenities: ['Riverside Promenade Lawn', 'Heated Dining Lounge', 'Multi-Cuisine Restaurant', 'Game Lounge', 'On-Site Parking'],
     checkIn: '01:00 PM',
     checkOut: '11:00 AM',
-    description: 'Contemporary alpine resort directly overlooking the rushing Beas river and surrounded by mature pine groves.',
+    description: 'Contemporary 3–4 Star alpine resorts near Beas riverbanks and pine groves. Exact property name shared in your confirmed Itinerary PDF.',
     rooms: [
       {
         id: 'r-mn2-valley',
@@ -283,9 +298,11 @@ export const HOTELS: HotelItem[] = [
   },
   {
     id: 'h-manali-3',
-    name: 'Snow Valley Grand Estate & Spa',
+    name: 'Luxury Estate Category · 4–5 Star Chalet Resorts',
+    categoryTierLabel: 'Luxury · 4–5 Star Resorts',
+    partnerPoolSummary: 'Allocated from our top 4–5 Star luxury cedar resorts & spa properties in Manali.',
     destinationId: 'manali',
-    location: 'Prini, Left Bank Road, Manali',
+    location: 'Prini / Left Bank Scenic Estates, Manali',
     comfort: 'luxury',
     starVerified: true,
     stars: 5,
@@ -302,10 +319,10 @@ export const HOTELS: HotelItem[] = [
       '/images/hero-image.jpg',
       '/images/manalitown.jpg',
     ],
-    amenities: ['Temperature-Controlled Jacuzzi', 'Pine Scented Luxury Spa', 'Private Helipad Access', 'Curated Organic Dining', 'Private Chauffeur Lounge'],
+    amenities: ['Wellness Spa & Lounge', 'Organic Dining', 'Scenic Sun Decks', 'Concierge Assistance'],
     checkIn: '02:00 PM',
     checkOut: '12:00 PM',
-    description: 'Exclusive 5-star mountain estate built from local river stone and seasoned cedar timber, offering ultimate privacy and luxury.',
+    description: 'Exclusive 4–5 Star stone-and-cedar mountain estates offering spacious suites and unobstructed snow peaks. Confirmed hotel name sent in final Itinerary PDF.',
     rooms: [
       {
         id: 'r-mn3-royal',
@@ -325,11 +342,14 @@ export const HOTELS: HotelItem[] = [
   // ── KASOL ───────────────────────────────────────────────────────────────
   {
     id: 'h-kasol-1',
-    name: 'Parvati Riverside Pine Cottages',
+    name: 'Comfort Stay Category · Riverside Cottages & Stays',
+    categoryTierLabel: 'Comfort · 2–3 Star Equivalent',
+    partnerPoolSummary: 'Allocated from verified riverside wooden cottages & hill hotels in Kasol / Chalal.',
     destinationId: 'kasol',
-    location: 'Chalal Trail, 5 min walk from Kasol bridge',
+    location: 'Kasol / Parvati River & Chalal Trail Belt',
     comfort: 'comfort',
-    starVerified: false,
+    starVerified: true,
+    stars: 3,
     status: 'available',
     priceDiffPerPerson: 0,
     images: [
@@ -337,10 +357,10 @@ export const HOTELS: HotelItem[] = [
       '/images/hero-image.jpg',
       '/images/manalitown.jpg',
     ],
-    amenities: ['Direct Parvati River Access', 'Riverside Cafe', 'Free Wi-Fi', '24hr Hot Water', 'Evening Music & Bonfire'],
+    amenities: ['River Valley Access', 'Free Wi-Fi', '24hr Hot Water', 'In-House Dining', 'Bonfire Setup (Weather Permitting)'],
     checkIn: '12:00 PM',
     checkOut: '11:00 AM',
-    description: 'Charming wooden cabins right along the turquoise waters of Parvati river under towering deodar canopies.',
+    description: 'Clean wooden cabins & cottages near Parvati riverbanks and deodar forests. Exact hotel name shared in confirmed Itinerary PDF.',
     rooms: [
       {
         id: 'r-ks1-wooden',
@@ -358,9 +378,11 @@ export const HOTELS: HotelItem[] = [
   },
   {
     id: 'h-kasol-2',
-    name: 'The Parvati Heights Boutique Resort',
+    name: 'Premium 3–4 Star Stay Category · Boutique Valley Resorts',
+    categoryTierLabel: 'Premium · Verified 3–4 Star',
+    partnerPoolSummary: 'Includes curated 3–4 Star boutique resorts & river-facing stays in Kasol.',
     destinationId: 'kasol',
-    location: 'Old Kasol Road',
+    location: 'Old Kasol / Parvati Scenic Stretch',
     comfort: 'premium',
     starVerified: true,
     stars: 4,
@@ -371,10 +393,10 @@ export const HOTELS: HotelItem[] = [
       '/images/manalitown.jpg',
       '/images/solang-vally.jpg',
     ],
-    amenities: ['Riverfacing Open Terrace', 'Multi-Cuisine Cafe & Bakery', 'High-Speed Starlink Wi-Fi', 'Heated Rooms', 'Travel Desk'],
+    amenities: ['Open Mountain Terrace', 'Multi-Cuisine Dining', 'High-Speed Wi-Fi', 'Heated Rooms'],
     checkIn: '01:00 PM',
     checkOut: '11:00 AM',
-    description: 'Premium boutique stay combining rustic Himalayan architecture with modern amenities, great espresso, and river vistas.',
+    description: 'Premium 3–4 Star partner properties combining Himalayan timber styling with modern room warmth. Exact hotel name sent in confirmed Itinerary PDF.',
     rooms: [
       {
         id: 'r-ks2-premium',
@@ -394,11 +416,14 @@ export const HOTELS: HotelItem[] = [
   // ── DHARAMSHALA ─────────────────────────────────────────────────────────
   {
     id: 'h-dharamshala-1',
-    name: 'Dhauladhar Valley View Lodge',
+    name: 'Comfort Stay Category · Dhauladhar View Hotels',
+    categoryTierLabel: 'Comfort · 2–3 Star Equivalent',
+    partnerPoolSummary: 'Allocated from verified 2–3 Star Comfort partner hotels in McLeod Ganj / Bhagsu.',
     destinationId: 'dharamshala',
-    location: 'Bhagsunag Road, McLeod Ganj',
+    location: 'McLeod Ganj / Bhagsunag / Dharamkot Zones',
     comfort: 'comfort',
-    starVerified: false,
+    starVerified: true,
+    stars: 3,
     status: 'available',
     priceDiffPerPerson: 0,
     images: [
@@ -406,10 +431,10 @@ export const HOTELS: HotelItem[] = [
       '/images/dharamshala-trek.avif',
       '/images/hero-image.jpg',
     ],
-    amenities: ['Tibetan Rooftop Cafe', 'Hot Water Geyser', 'Free Wi-Fi', 'Mountain Sunrise Viewpoint', 'Filtered Drinking Water'],
+    amenities: ['Rooftop Viewpoint', 'Hot Water Geyser', 'Free Wi-Fi', 'Daily Housekeeping'],
     checkIn: '12:00 PM',
     checkOut: '11:00 AM',
-    description: 'Cozy, clean hill lodge positioned to offer direct morning views of the sharp Dhauladhar snow wall.',
+    description: 'Cozy, clean Comfort-tier hill hotels offering Dhauladhar snow wall views. Exact hotel name shared in confirmed Itinerary PDF.',
     rooms: [
       {
         id: 'r-dh1-deluxe',
@@ -427,9 +452,11 @@ export const HOTELS: HotelItem[] = [
   },
   {
     id: 'h-dharamshala-2',
-    name: 'The Norbulingka Cedar Retreat',
+    name: 'Premium 3–4 Star Stay Category · Pine & Heritage Resorts',
+    categoryTierLabel: 'Premium · Verified 3–4 Star',
+    partnerPoolSummary: 'Includes curated 3–4 Star cedar resorts & heritage stays in McLeod Ganj & Naddi.',
     destinationId: 'dharamshala',
-    location: 'Forsyth Ganj, McLeod Ganj Pine Belt',
+    location: 'Forsyth Ganj / Naddi Pine Ridge',
     comfort: 'premium',
     starVerified: true,
     stars: 4,
@@ -446,10 +473,10 @@ export const HOTELS: HotelItem[] = [
       '/images/dharamshala-trek.avif',
       '/images/hero-image.jpg',
     ],
-    amenities: ['Traditional Tibetan Wood Craft Decor', 'Organic Garden Dining', 'Meditation Pavilion', 'Library', 'Electric Car Charging'],
+    amenities: ['Garden Dining Courtyard', 'Multi-Cuisine Kitchen', 'Meditation Terrace', 'On-Site Parking'],
     checkIn: '01:00 PM',
     checkOut: '11:00 AM',
-    description: 'Serene heritage resort showcasing Tibetan woodwork and peaceful Japanese-style gardens amidst towering deodar pines.',
+    description: 'Serene 3–4 Star partner resorts nestled in pine forests with warm wooden decor. Exact property name sent in confirmed Itinerary PDF.',
     rooms: [
       {
         id: 'r-dh2-heritage',
@@ -469,11 +496,14 @@ export const HOTELS: HotelItem[] = [
   // ── SPITI VALLEY ────────────────────────────────────────────────────────
   {
     id: 'h-spiti-1',
-    name: 'Kaza Monastery View Homestay',
+    name: 'Comfort Stay Category · Spiti Homestays & Guesthouses',
+    categoryTierLabel: 'Comfort · Verified Local Stays',
+    partnerPoolSummary: 'Allocated from verified local Spitian homestays & clean guesthouses in Kaza / Tabo / Kalpa.',
     destinationId: 'spiti',
-    location: 'New Kaza, Spiti Valley',
+    location: 'Kaza / Tabo / Sangla / Kalpa Zones',
     comfort: 'comfort',
-    starVerified: false,
+    starVerified: true,
+    stars: 3,
     status: 'available',
     priceDiffPerPerson: 0,
     images: [
@@ -481,10 +511,10 @@ export const HOTELS: HotelItem[] = [
       '/images/spiti-valley2.jpg',
       '/images/hero-image.jpg',
     ],
-    amenities: ['Heated Bukhari Stove', 'Warm Homecooked Spitian Meals', 'Oxygen Cylinder on Premise', 'Solar Hot Water', 'Warm Yak Blankets'],
+    amenities: ['Heated Common Dining', 'Homecooked Spitian Meals', 'Solar Hot Water', 'Warm Heavy Quilts'],
     checkIn: '12:00 PM',
     checkOut: '10:00 AM',
-    description: 'Authentic high-altitude mud-brick homestay run by a welcoming Spitian family with exceptional warmth and fresh barley bread.',
+    description: 'Authentic high-altitude mud-brick stays & guesthouses offering warm hospitality and insulation. Exact stay names included in confirmed Itinerary PDF.',
     rooms: [
       {
         id: 'r-sp1-cozy',
@@ -502,9 +532,11 @@ export const HOTELS: HotelItem[] = [
   },
   {
     id: 'h-spiti-2',
-    name: 'The Grand Spiti Retreat & Stargazer Dome',
+    name: 'Premium 3–4 Star Stay Category · Insulated Spiti Retreats',
+    categoryTierLabel: 'Premium · Verified 3–4 Star',
+    partnerPoolSummary: 'Includes curated 3–4 Star insulated stone hotels & luxury camps across Spiti Valley.',
     destinationId: 'spiti',
-    location: 'Rangrik / Kaza Edge',
+    location: 'Rangrik / Kaza Valley Belt',
     comfort: 'premium',
     starVerified: true,
     stars: 4,
@@ -515,10 +547,10 @@ export const HOTELS: HotelItem[] = [
       '/images/spiti-valley.jpg',
       '/images/hero-image.jpg',
     ],
-    amenities: ['Telescope Stargazing Deck', 'Centralized Floor Heating', 'Oxygen-Concentrated Common Lounge', 'In-House Cafe', 'Satellite Internet'],
+    amenities: ['Stargazing Deck', 'Heated Rooms / Common Lounge', 'Oxygen Backup on Premise', 'Power Backup'],
     checkIn: '02:00 PM',
     checkOut: '11:00 AM',
-    description: 'The highest standard of comfort in the cold desert with insulated stone construction, modern power backup, and telescope stargazing.',
+    description: 'Insulated high-altitude 3–4 Star retreats with modern heating and backup power. Confirmed property names emailed in final Itinerary PDF.',
     rooms: [
       {
         id: 'r-sp2-dome',
@@ -540,26 +572,31 @@ export const getHotelsForDestination = (destId: string): HotelItem[] => {
   const filtered = HOTELS.filter(h => h.destinationId === destId);
   if (filtered.length > 0) return filtered;
 
-  // Fallback generic comfort/premium hotels if destination has no specific entry
+  const destLabel = destId.charAt(0).toUpperCase() + destId.slice(1).replace(/-/g, ' ');
+
+  // Category-level options for destinations without custom arrays (exact property names sent in confirmation PDF)
   return [
     {
       id: `h-${destId}-1`,
-      name: `Hillview Verified Stay (${destId.charAt(0).toUpperCase() + destId.slice(1)})`,
+      name: `Comfort Stay Category · Clean Partner Hotels (${destLabel})`,
+      categoryTierLabel: 'Comfort · 2–3 Star Equivalent',
+      partnerPoolSummary: `Allocated from our verified 2–3 Star Comfort partner hotels across ${destLabel}.`,
       destinationId: destId,
-      location: 'Central Scenic Location',
+      location: `Central Scenic Belt, ${destLabel}`,
       comfort: 'comfort',
-      starVerified: false,
+      starVerified: true,
+      stars: 3,
       status: 'available',
       priceDiffPerPerson: 0,
       images: ['/images/hero-image.jpg', '/images/manalitown.jpg'],
-      amenities: ['24hr Hot Water', 'Free Wi-Fi', 'Mountain Views', 'Breakfast Included'],
+      amenities: ['24hr Hot Water', 'Free Wi-Fi', 'Mountain Views', 'Breakfast & Dinner Included'],
       checkIn: '12:00 PM',
       checkOut: '11:00 AM',
-      description: 'Clean, verified partner hotel with mountain views and courteous staff.',
+      description: `Clean, vetted 2–3 Star Comfort partner stays in ${destLabel}. Exact confirmed hotel name is sent in your final Itinerary PDF.`,
       rooms: [
         {
           id: `r-${destId}-base`,
-          name: 'Deluxe Room',
+          name: 'Deluxe Valley Room',
           bed: '1 King Bed',
           size: '260 sq.ft',
           view: 'Valley View',
@@ -568,6 +605,38 @@ export const getHotelsForDestination = (destId: string): HotelItem[] => {
           priceDiffPerPerson: 0,
           images: ['/images/hero-image.jpg'],
           amenities: ['Room Heater', 'Electric Kettle'],
+        },
+      ],
+    },
+    {
+      id: `h-${destId}-2`,
+      name: `Premium 3–4 Star Category · Boutique Stays (${destLabel})`,
+      categoryTierLabel: 'Premium · Verified 3–4 Star',
+      partnerPoolSummary: `Allocated from curated 3–4 Star boutique hotels & resorts in ${destLabel}.`,
+      destinationId: destId,
+      location: `Prime Viewpoint Zone, ${destLabel}`,
+      comfort: 'premium',
+      starVerified: true,
+      stars: 4,
+      status: 'available',
+      priceDiffPerPerson: 2200,
+      images: ['/images/manalitown.jpg', '/images/hero-image.jpg'],
+      amenities: ['Balcony / Scenic Deck', 'Multi-Cuisine Dining', '24hr Hot Water', 'Heater & Wi-Fi'],
+      checkIn: '01:00 PM',
+      checkOut: '11:00 AM',
+      description: `Upgraded 3–4 Star partner resorts in ${destLabel} with larger valley-facing rooms. Exact property name shared in final Itinerary PDF.`,
+      rooms: [
+        {
+          id: `r-${destId}-prem`,
+          name: 'Executive View Room',
+          bed: '1 Plush King Bed',
+          size: '340 sq.ft',
+          view: 'Panoramic Mountain View',
+          maxOccupancy: '2 Adults + 1 Child',
+          bathroom: 'Modern En-suite Bath',
+          priceDiffPerPerson: 0,
+          images: ['/images/manalitown.jpg'],
+          amenities: ['Private Balcony', 'Room Heater', 'Tea/Coffee Maker'],
         },
       ],
     },

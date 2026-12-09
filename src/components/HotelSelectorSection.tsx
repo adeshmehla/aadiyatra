@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
-import { HotelItem, RoomOption, getHotelsForDestination } from '../data/hotels';
+import { AlertTriangle, ShieldCheck } from 'lucide-react';
+import { PublicHotel, ServerHotelPriceResult } from '../lib/hotels';
+import { HotelItem } from '../data/hotels';
 import { HotelCard } from './HotelCard';
 import { HotelDetailModal } from './HotelDetailModal';
 
 interface HotelSelectorSectionProps {
-  destinations: string[]; // destination IDs in itinerary order
+  destinations: string[];
+  hotelsByDest: Record<string, { hotels: PublicHotel[]; usesDatabase: boolean; loading?: boolean }>;
   selectedHotels: Record<string, { hotelId: string; roomId: string }>;
+  unapprovedWarnings: Record<string, string>; // destId -> removed/unapproved slug warning
+  serverPricesByDest: Record<string, ServerHotelPriceResult | null>;
   onSelectHotel: (destId: string, hotelId: string, roomId: string) => void;
   comfortPreference: 'comfort' | 'premium' | 'luxury' | 'recommend';
   onChangeComfortPreference: (comfort: 'comfort' | 'premium' | 'luxury' | 'recommend') => void;
@@ -16,7 +21,10 @@ interface HotelSelectorSectionProps {
 
 export const HotelSelectorSection: React.FC<HotelSelectorSectionProps> = ({
   destinations,
+  hotelsByDest,
   selectedHotels,
+  unapprovedWarnings,
+  serverPricesByDest,
   onSelectHotel,
   comfortPreference,
   onChangeComfortPreference,
@@ -24,9 +32,10 @@ export const HotelSelectorSection: React.FC<HotelSelectorSectionProps> = ({
   onToggleSameComfort,
   currentMealPlanName,
 }) => {
-  const [modalHotel, setModalHotel] = useState<{ hotel: HotelItem; destId: string } | null>(null);
+  const [modalDemoHotel, setModalDemoHotel] = useState<{ hotel: HotelItem; destId: string } | null>(
+    null
+  );
 
-  // Group nights by destination roughly (e.g., 2 nights Shimla, 4 nights Manali)
   const getNightsForDest = (destId: string, _index: number, total: number) => {
     if (total === 1) return 'Full Stay';
     if (destId === 'shimla') return '2 nights';
@@ -37,30 +46,62 @@ export const HotelSelectorSection: React.FC<HotelSelectorSectionProps> = ({
     return `${Math.max(2, Math.floor(6 / total))} nights`;
   };
 
+  const toDemoHotelItem = (h: PublicHotel): HotelItem => ({
+    id: h.id,
+    name: h.name,
+    categoryTierLabel: h.demoMeta?.categoryTierLabel || h.name,
+    partnerPoolSummary: h.demoMeta?.partnerPoolSummary || '',
+    destinationId: h.destination,
+    location: h.area || '',
+    comfort: h.demoMeta?.comfort || 'comfort',
+    starVerified: false,
+    status: 'available',
+    priceDiffPerPerson: h.demoMeta?.priceDiffPerPerson || 0,
+    images: h.images.map(i => i.url || '/images/hero-image.jpg'),
+    amenities: h.amenities,
+    checkIn: '12:00 PM',
+    checkOut: '11:00 AM',
+    description: h.notes[0] || '',
+    rooms: h.demoMeta?.rooms || [],
+  });
+
   return (
     <section id="hotel-selection" className="space-y-8 scroll-mt-24">
-      {/* Section Head */}
-      <div>
-        <h2 className="text-2xl sm:text-3xl font-semibold text-text tracking-tight">
-          Choose your stays
-        </h2>
-        <p className="mt-1 text-base text-text-2">
-          Verified partner stays with 24hr hot water, clean linen, and mountain views.
-        </p>
+      <div className="space-y-3">
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-semibold text-text tracking-tight">
+            Choose Your Stays
+          </h2>
+          <p className="mt-1 text-base text-text-2">
+            Destinations with admin-approved partner hotels let you pick your exact hotel below. Other destinations use representative demo stay categories until hotels are approved.
+          </p>
+        </div>
+
+        <div className="p-4 rounded-card bg-accent/5 border border-accent/25 flex items-start gap-3 text-xs sm:text-sm text-text">
+          <ShieldCheck className="w-5 h-5 text-accent shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <strong className="font-bold text-text block">
+              Approved Partner Hotels vs. Demo Categories
+            </strong>
+            <p className="text-text-2 leading-relaxed">
+              Only admin-approved hotels from our database can be selected where available (such as <strong>Manali</strong>), and stay pricing is computed securely on our server—never showing supplier rates publicly. Destinations without approved DB hotels yet (such as Shimla) show sample demo categories.
+            </p>
+          </div>
+        </div>
       </div>
 
-      {/* Top Controls: Segmented Tier Control & Uniform Comfort Toggle */}
+      {/* Category Preference for Demo Destinations */}
       <div className="p-4 sm:p-5 rounded-card border border-line-soft bg-surface space-y-4">
         <div>
           <span className="block text-xs font-bold text-text-2 uppercase tracking-wider mb-2">
-            Comfort Preference
+            Category Tier (Applies to Demo Destinations)
           </span>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
-              { id: 'comfort', label: 'Comfort', subtitle: 'Clean & Scenic' },
-              { id: 'premium', label: 'Premium', subtitle: 'Elevated Views' },
-              { id: 'luxury', label: 'Luxury', subtitle: '5-Star Spa Resorts' },
-              { id: 'recommend', label: 'Recommended', subtitle: 'Top Verified Picks' },
+              { id: 'comfort', label: 'Comfort (2–3★)', subtitle: 'Clean & Scenic' },
+              { id: 'premium', label: 'Premium (3–4★)', subtitle: 'Boutique & Valley Views' },
+              { id: 'luxury', label: 'Luxury (4–5★)', subtitle: 'Mountain Resorts' },
+              { id: 'recommend', label: 'Recommended', subtitle: 'Best Value Picks' },
             ].map(tier => {
               const isSelected = comfortPreference === tier.id;
               return (
@@ -68,7 +109,7 @@ export const HotelSelectorSection: React.FC<HotelSelectorSectionProps> = ({
                   key={tier.id}
                   type="button"
                   onClick={() => onChangeComfortPreference(tier.id as any)}
-                  className={`p-3 rounded-btn text-left transition-all border cursor-pointer ${
+                  className={`p-3 rounded-btn text-left transition-all border cursor-pointer min-h-[44px] ${
                     isSelected
                       ? 'bg-accent text-white border-accent shadow-sm'
                       : 'bg-white border-line-soft text-text hover:border-text-3'
@@ -84,14 +125,13 @@ export const HotelSelectorSection: React.FC<HotelSelectorSectionProps> = ({
           </div>
         </div>
 
-        {/* Toggle: Use same comfort level everywhere */}
         <div className="pt-3 border-t border-line-soft flex items-center justify-between">
           <div>
             <p className="text-sm font-semibold text-text">
-              Use the same comfort tier across all destinations
+              Use the same tier across demo destinations
             </p>
             <p className="text-xs text-text-2">
-              Turn off if you want to mix comfort tiers (e.g. baseline in Shimla + luxury in Manali).
+              Turn off to mix tiers on non-DB destinations. Approved DB hotels (like Manali) are always picked individually below.
             </p>
           </div>
 
@@ -112,14 +152,15 @@ export const HotelSelectorSection: React.FC<HotelSelectorSectionProps> = ({
         {destinations.map((destId, idx) => {
           const destTitle = destId.charAt(0).toUpperCase() + destId.slice(1);
           const nightsText = getNightsForDest(destId, idx, destinations.length);
-          const availableHotels = getHotelsForDestination(destId);
+          const entry = hotelsByDest[destId] || { hotels: [], usesDatabase: false, loading: true };
           const currentSelection = selectedHotels[destId];
+          const warningMsg = unapprovedWarnings[destId];
+          const serverPrice = serverPricesByDest[destId];
 
           return (
             <div key={destId} className="space-y-4">
-              {/* Destination Header Banner */}
-              <div className="flex items-center justify-between pb-2 border-b border-line-soft">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line-soft">
+                <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="w-7 h-7 rounded-full bg-accent/10 text-accent font-extrabold text-xs flex items-center justify-center">
                     {idx + 1}
                   </span>
@@ -129,58 +170,102 @@ export const HotelSelectorSection: React.FC<HotelSelectorSectionProps> = ({
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-pill bg-surface border border-line-soft text-text-2">
                     {nightsText}
                   </span>
+                  {entry.usesDatabase ? (
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-pill bg-accent text-white">
+                      Choose Approved Hotel ({entry.hotels.length})
+                    </span>
+                  ) : (
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-pill bg-notice-bg border border-notice-line text-[#5B4710]">
+                      Demo Category Only
+                    </span>
+                  )}
                 </div>
 
-                <span className="text-xs text-text-2 hidden sm:inline">
-                  {availableHotels.length} verified stays available
-                </span>
+                {serverPrice && entry.usesDatabase && (
+                  <span className="text-xs font-semibold text-accent">
+                    {serverPrice.status === 'priced' && serverPrice.customerStayPrice !== null
+                      ? `Server stay total: ₹${serverPrice.customerStayPrice.toLocaleString('en-IN')}`
+                      : serverPrice.status === 'needs_manual_quote'
+                      ? 'Needs manual quote'
+                      : 'Quote on request'}
+                  </span>
+                )}
               </div>
 
-              {/* Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {availableHotels.map(hotel => {
-                  const isSelected = currentSelection?.hotelId === hotel.id;
-                  const activeRoomId = isSelected ? currentSelection.roomId : hotel.rooms[0].id;
-                  const selectedRoom: RoomOption =
-                    hotel.rooms.find(r => r.id === activeRoomId) || hotel.rooms[0];
+              {warningMsg && (
+                <div className="p-3.5 rounded-card bg-notice-bg border border-notice-line flex items-start gap-2.5 text-sm text-[#5B4710]">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-danger" />
+                  <span>{warningMsg}</span>
+                </div>
+              )}
 
-                  const priceDiffText =
-                    hotel.priceDiffPerPerson > 0
-                      ? `+₹${hotel.priceDiffPerPerson.toLocaleString('en-IN')} / person`
-                      : 'Included';
+              {entry.loading ? (
+                <div className="p-6 rounded-card border border-line-soft bg-white text-sm text-text-2">
+                  Loading stays for {destTitle}...
+                </div>
+              ) : entry.hotels.length === 0 ? (
+                <div className="p-6 rounded-card border border-line bg-white text-sm text-text-2">
+                  No approved hotels are currently listed for {destTitle}. Contact our team on WhatsApp for a live manual quote.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {entry.hotels.map(hotel => {
+                    const isSelected = currentSelection?.hotelId === hotel.id || currentSelection?.hotelId === hotel.slug;
+                    const activeRoomId = isSelected
+                      ? currentSelection.roomId
+                      : hotel.demoMeta?.rooms[0]?.id || 'standard';
 
-                  return (
-                    <HotelCard
-                      key={hotel.id}
-                      hotel={hotel}
-                      isSelected={isSelected}
-                      selectedRoom={selectedRoom}
-                      onSelect={() => onSelectHotel(destId, hotel.id, selectedRoom.id)}
-                      onViewDetails={() => setModalHotel({ hotel, destId })}
-                      priceDiffText={priceDiffText}
-                      isBaseline={hotel.priceDiffPerPerson === 0 && selectedRoom.priceDiffPerPerson === 0}
-                    />
-                  );
-                })}
-              </div>
+                    let priceStatusText = '';
+                    if (!hotel.isDemo && isSelected && serverPrice) {
+                      priceStatusText =
+                        serverPrice.status === 'priced' && serverPrice.customerStayPrice !== null
+                          ? `Stay share: ₹${serverPrice.customerStayPrice.toLocaleString('en-IN')}`
+                          : serverPrice.status === 'needs_manual_quote'
+                          ? 'Needs manual quote'
+                          : 'Quote on request';
+                    }
+
+                    return (
+                      <HotelCard
+                        key={hotel.id}
+                        hotel={hotel}
+                        isSelected={isSelected}
+                        selectedRoomId={activeRoomId}
+                        pricingStatusText={priceStatusText}
+                        onSelect={() =>
+                          onSelectHotel(
+                            destId,
+                            hotel.isDemo ? hotel.id : hotel.slug,
+                            hotel.demoMeta?.rooms[0]?.id || 'standard'
+                          )
+                        }
+                        onViewDemoDetails={
+                          hotel.isDemo
+                            ? () => setModalDemoHotel({ hotel: toDemoHotelItem(hotel), destId })
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
 
-      {/* Room & Hotel Details Side Drawer */}
-      {modalHotel && (
+      {modalDemoHotel && (
         <HotelDetailModal
           isOpen={true}
-          onClose={() => setModalHotel(null)}
-          hotel={modalHotel.hotel}
+          onClose={() => setModalDemoHotel(null)}
+          hotel={modalDemoHotel.hotel}
           selectedRoomId={
-            selectedHotels[modalHotel.destId]?.hotelId === modalHotel.hotel.id
-              ? selectedHotels[modalHotel.destId].roomId
-              : modalHotel.hotel.rooms[0].id
+            selectedHotels[modalDemoHotel.destId]?.hotelId === modalDemoHotel.hotel.id
+              ? selectedHotels[modalDemoHotel.destId].roomId
+              : modalDemoHotel.hotel.rooms[0].id
           }
           onSelectRoom={newRoomId => {
-            onSelectHotel(modalHotel.destId, modalHotel.hotel.id, newRoomId);
+            onSelectHotel(modalDemoHotel.destId, modalDemoHotel.hotel.id, newRoomId);
           }}
           currentMealPlanName={currentMealPlanName}
         />

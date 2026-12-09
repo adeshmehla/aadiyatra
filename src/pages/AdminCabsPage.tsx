@@ -316,6 +316,14 @@ export const AdminCabsPage: React.FC = () => {
               <p className="text-sm text-text-2 mt-1">
                 Supplier rates and internal operational notes are strictly hidden from customer views.
               </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link
+                  to="/admin/hotels"
+                  className="inline-flex items-center px-3.5 py-2 rounded-btn border border-accent/30 bg-accent-soft text-accent text-xs font-semibold hover:bg-accent hover:text-white transition-colors"
+                >
+                  Open Hotel Management Console →
+                </Link>
+              </div>
             </div>
 
             <div className="p-3.5 rounded-card border border-line bg-white flex flex-wrap items-center gap-3 shadow-sh-1">

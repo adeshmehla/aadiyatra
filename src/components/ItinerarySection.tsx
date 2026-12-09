@@ -32,12 +32,12 @@ export const ItinerarySection: React.FC<ItinerarySectionProps> = ({
   const getMealSummaryForDay = (dayNum: number, isLastDay: boolean) => {
     if (currentMealPlan === 'room-only') return 'No meals included (Room Only)';
     if (currentMealPlan === 'breakfast') {
-      return dayNum === 1 ? 'Dinner on own' : 'Buffet / Hot Breakfast Included';
+      return dayNum === 1 ? 'Meals on own (Lunch & Dinner excluded)' : 'Hot Breakfast Included (Lunch & Dinner excluded)';
     }
     // breakfast-dinner
-    if (dayNum === 1) return 'Evening Dinner Included';
-    if (isLastDay) return 'Morning Breakfast Included';
-    return 'Breakfast & Evening Dinner Included';
+    if (dayNum === 1) return 'Evening Dinner Included at Hotel (Lunch excluded)';
+    if (isLastDay) return 'Morning Breakfast Included at Hotel (Lunch excluded)';
+    return 'Daily Breakfast & Evening Dinner Included (Lunch excluded)';
   };
 
   return (
@@ -49,7 +49,7 @@ export const ItinerarySection: React.FC<ItinerarySectionProps> = ({
             Detailed Day-by-Day Itinerary
           </h2>
           <p className="mt-1 text-base text-text-2">
-            Paced thoughtfully for comfortable mountain driving with scenic stops.
+            Paced realistically for mountain curves, viewpoints, and scenic breaks.
           </p>
         </div>
 
@@ -69,6 +69,19 @@ export const ItinerarySection: React.FC<ItinerarySectionProps> = ({
           >
             Collapse all
           </button>
+        </div>
+      </div>
+
+      {/* Realistic Hill Drive-Time Disclaimer */}
+      <div className="p-4 rounded-card bg-notice-bg border border-notice-line text-xs sm:text-sm text-[#5B4710] flex items-start gap-3">
+        <span className="text-base leading-none mt-0.5 shrink-0" aria-hidden="true">⏱️</span>
+        <div className="space-y-1">
+          <strong className="font-bold text-[#44350B] block">
+            Note on Estimated Hill Driving Timings
+          </strong>
+          <p className="leading-relaxed">
+            All travel hours shown below are <strong>estimated times</strong> calibrated for mountain terrain. Hilly roads take noticeably longer than plain highways, and actual durations may shift depending on local weather, rain/snowfall, hill traffic, or BRO road maintenance.
+          </p>
         </div>
       </div>
 
