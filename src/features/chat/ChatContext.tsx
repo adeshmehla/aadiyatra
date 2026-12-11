@@ -35,7 +35,7 @@ const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
   content:
-    'Namaste! Main AadiYatra AI Advisor hoon. Ask anything in Hinglish or English — destination advice, real hotel photos, live road status, hidden charges, split payment, ya emergency support ke baare me puchiye.',
+    'Namaste! Main Rawaana AI Advisor hoon. Ask anything in Hinglish or English — destination advice, real hotel photos, live road status, hidden charges, split payment, ya emergency support ke baare me puchiye.',
   intent: 'general_trip',
   timestamp: Date.now(),
 };
@@ -70,7 +70,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (location.pathname.startsWith('/my-bookings')) {
       return 'Customer Cab Bookings & Status Tracker';
     }
-    return 'AadiYatra Home Page';
+    return 'Rawaana Home Page';
   }, [location.pathname, location.search]);
 
   // Fetch live Groq models from /api/models on mount
@@ -134,7 +134,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         const data = await response.json();
         if (!response.ok) {
-          throw new Error(data?.error || 'Could not reach AadiYatra AI right now.');
+          throw new Error(data?.error || 'Could not reach Rawaana AI right now.');
         }
 
         const assistantMsg: ChatMessage = {
@@ -157,7 +157,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return null;
         }
         const errText =
-          err?.message || 'Connection issue. Please try again or reach our team on WhatsApp +91 8295865880.';
+          err?.message || 'Connection issue. Please try again or reach our team on WhatsApp +91 8929960060.';
         setError(errText);
         setIsLoading(false);
         return null;

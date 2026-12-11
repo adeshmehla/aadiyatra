@@ -120,7 +120,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   }, [defaultWorkspace]);
 
   useEffect(() => {
-    document.title = 'AadiYatra Operations Console';
+    document.title = 'Rawaana Operations Console';
   }, []);
 
   const loadOverviewAndHealth = useCallback(async () => {
@@ -326,7 +326,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   if (!authReady) {
     return (
       <div className="min-h-screen bg-bg text-text flex items-center justify-center">
-        <p className="text-base text-text-2">Verifying AadiYatra administrator session...</p>
+        <p className="text-base text-text-2">Verifying Rawaana administrator session...</p>
       </div>
     );
   }
@@ -726,7 +726,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   INQUIRY_STATUS_OPTIONS[0];
                 const waUrl = formatWhatsAppUrl(
                   item.phone,
-                  `Namaste ${item.name}, following up from AadiYatra on your ${item.packageName} enquiry (${item.pickupCity || 'Custom pickup'}).`
+                  `Namaste ${item.name}, following up from Rawaana on your ${item.packageName} enquiry (${item.pickupCity || 'Custom pickup'}).`
                 );
 
                 return (

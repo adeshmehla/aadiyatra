@@ -51,7 +51,7 @@ export const CabWhyChooseUs: React.FC = () => {
             Built for Peace of Mind
           </span>
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-text">
-            Why families & groups choose AadiYatra Cabs
+            Why families & groups choose Rawaana Cabs
           </h2>
           <p className="mt-2 text-secondary">
             Most outstation cab stress happens over hidden toll demands and unclear driver details. We resolve both upfront.
@@ -99,7 +99,7 @@ export const CabWhyChooseUs: React.FC = () => {
                 <span>{SITE_CONFIG.displayPhone}</span>
               </a>
               <a
-                href={getWhatsAppLink('Hi AadiYatra, I need urgent help regarding my cab quotation or driver.')}
+                href={getWhatsAppLink('Hi Rawaana, I need urgent help regarding my cab quotation or driver.')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-h-[44px] px-4 rounded-btn border border-white/40 text-white font-semibold text-sm inline-flex items-center hover:bg-white/10 transition-colors"

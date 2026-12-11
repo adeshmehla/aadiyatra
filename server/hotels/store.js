@@ -115,7 +115,7 @@ export async function verifySupabaseHotelOwner(headers, { supabaseClient } = {})
     return {
       ok: false,
       status: 403,
-      error: `Hotel Partner access required (current role: ${foundRole}). Ask AadiYatra Admin to onboard your partner account.`,
+      error: `Hotel Partner access required (current role: ${foundRole}). Ask Rawaana Admin to onboard your partner account.`,
     };
   }
 
@@ -188,7 +188,7 @@ export function computeMissingChecklist(hotel, { rates = [], privateDetails = nu
     items.push(`Star claim "${hotel.star_claim}" is NOT verified (hidden publicly)`);
   }
   if (!hotel.verified_by_team) {
-    items.push('Not yet physically visited/verified by AadiYatra team');
+    items.push('Not yet physically visited/verified by Rawaana team');
   }
   if (!Array.isArray(hotel.amenities) || hotel.amenities.length === 0) {
     items.push('Confirmed amenities list is empty (shows as "Not provided yet")');

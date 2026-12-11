@@ -11,10 +11,18 @@ import { FaqSection } from '../components/FaqSection';
 import { FinalCta } from '../components/FinalCta';
 import { Footer } from '../components/Footer';
 import { RegionId } from '../data/destinations';
+import { usePageSeo } from '../lib/seo';
 
 export const HomePage: React.FC = () => {
   const [selectedRegion, setSelectedRegion] = useState<RegionId>('himachal');
   const location = useLocation();
+
+  usePageSeo({
+    title: 'Rawaana New Delhi | Himachal & Uttarakhand Tours & Cabs',
+    description:
+      'Plan private cab holidays and curated hotel stays across Himachal Pradesh and Uttarakhand from New Delhi, Chandigarh, and Haridwar with transparent fares.',
+    canonicalPath: '/',
+  });
 
   useEffect(() => {
     if (location.hash) {
@@ -34,7 +42,7 @@ export const HomePage: React.FC = () => {
       {/* A. Header (sticky, compact, 64px) */}
       <Header onSelectRegion={handleSelectRegionFromNav} />
 
-      <main className="flex-1 w-full">
+      <main id="main" className="flex-1 w-full">
         {/* B. Hero (large atmospheric Himalayan photograph) */}
         <Hero />
 
@@ -53,7 +61,7 @@ export const HomePage: React.FC = () => {
         {/* G. How it works */}
         <HowItWorks />
 
-        {/* H. FAQ section with AadiYatra AI Advisor at top */}
+        {/* H. FAQ section with Rawaana AI Advisor at top */}
         <FaqSection />
 
         {/* I. Final CTA */}

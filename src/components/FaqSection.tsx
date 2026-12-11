@@ -80,7 +80,7 @@ export const FaqSection: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-lg sm:text-xl font-semibold text-text">
-                    Ask AadiYatra AI Advisor
+                    Ask Rawaana AI Advisor
                   </h3>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-pill bg-accent-soft text-accent text-xs font-semibold">
                     <span className="w-2 h-2 rounded-full bg-accent animate-pulse" aria-hidden="true" />
@@ -176,13 +176,13 @@ export const FaqSection: React.FC = () => {
               {isLoading ? (
                 <div className="flex items-center gap-3 py-2 text-text-2 text-base">
                   <span className="w-2.5 h-2.5 rounded-full bg-accent animate-ping" />
-                  <span>Checking AadiYatra route & policy details...</span>
+                  <span>Checking Rawaana route & policy details...</span>
                 </div>
               ) : error ? (
                 <div className="p-3.5 rounded-input bg-notice-bg border border-notice-line text-sm text-text space-y-2">
                   <p>{error}</p>
                   <a
-                    href={getWhatsAppLink('Hi AadiYatra, I have a question about a Himalayan trip.')}
+                    href={getWhatsAppLink('Hi Rawaana, I have a question about a Himalayan trip.')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 font-semibold text-accent underline"
@@ -211,7 +211,7 @@ export const FaqSection: React.FC = () => {
                         <span>Continue in full chat</span>
                       </button>
                       <a
-                        href={getWhatsAppLink(`Hi AadiYatra, I asked AI: "${latestUserMsg?.content || ''}" and would like to confirm details.`)}
+                        href={getWhatsAppLink(`Hi Rawaana, I asked AI: "${latestUserMsg?.content || ''}" and would like to confirm details.`)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="min-h-[44px] px-4 rounded-btn bg-accent-soft text-accent hover:bg-accent hover:text-white text-sm font-semibold flex items-center gap-1.5 transition-colors"

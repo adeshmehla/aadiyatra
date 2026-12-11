@@ -1,5 +1,5 @@
 /**
- * Server-Side Source of Truth for AadiYatra Private Outstation Cab Booking
+ * Server-Side Source of Truth for Rawaana Private Outstation Cab Booking
  * - Calibrated against North India outstation benchmarks (MakeMyTrip, GozoCabs, Savaari):
  *   * One-way corridor fares factor empty hill return logistics + tolls + HP/UK green taxes + GST.
  *   * Round-trip fares enforce standard 250 km/day cumulative minimum billing cap (or actual route km if higher).
@@ -352,13 +352,13 @@ export function checkExcludedQuery(text) {
   for (const kw of EXCLUDED_KEYWORDS) {
     if (lower.includes(kw)) {
       if (kw.includes('airport') || kw === 'igi' || kw === 't1' || kw === 't2' || kw === 't3') {
-        return 'AadiYatra does not offer airport transfers. We exclusively handle pre-booked private outstation journeys.';
+        return 'Rawaana does not offer airport transfers. We exclusively handle pre-booked private outstation journeys.';
       }
       if (kw.includes('railway') || kw.includes('station') || kw === 'ndls') {
-        return 'AadiYatra does not offer railway station transfers. Please enter your city/area for a full private outstation journey.';
+        return 'Rawaana does not offer railway station transfers. Please enter your city/area for a full private outstation journey.';
       }
       if (kw.includes('shared') || kw.includes('share') || kw.includes('seat')) {
-        return 'AadiYatra strictly provides 100% private vehicles reserved for your group — no shared cabs or per-seat bookings.';
+        return 'Rawaana strictly provides 100% private vehicles reserved for your group — no shared cabs or per-seat bookings.';
       }
       if (kw.includes('hourly') || kw.includes('local') || kw.includes('8hr') || kw.includes('80km')) {
         return 'Local hourly taxi rentals are not supported. We operate multi-hour/multi-day private outstation trips.';

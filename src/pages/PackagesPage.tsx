@@ -11,6 +11,7 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { trackWhatsAppClick } from '../utils/tracking';
 import { CustomSelect } from '../components/ui/CustomSelect';
+import { usePageSeo } from '../lib/seo';
 
 type SortOption = 'recommended' | 'price-asc' | 'price-desc' | 'duration-asc' | 'duration-desc';
 
@@ -85,6 +86,13 @@ export const PackagesPage: React.FC = () => {
 
   // 1. Parse URL Search Parameters (Input Contract)
   const regionParam = (searchParams.get('region') as RegionId) || 'himachal';
+
+  usePageSeo({
+    title: 'Himachal & Uttarakhand Tour Packages | Rawaana New Delhi',
+    description:
+      'Browse private cab and hotel packages for Shimla, Manali, Kasol, Dharamshala, Spiti Valley, Rishikesh, Mussoorie, and Kedarnath-Badrinath from New Delhi & Chandigarh.',
+    canonicalPath: '/packages',
+  });
   const destString = searchParams.get('dest') || '';
   const destParam = useMemo(() => destString.split(',').filter(Boolean), [destString]);
   const fromParam = searchParams.get('from') || 'delhi';
@@ -489,7 +497,7 @@ export const PackagesPage: React.FC = () => {
       )}
 
       {/* ── C. TITLE ROW & FILTER CONTROLS ───────────────────────────────────────── */}
-      <main className="container-page py-6 sm:py-10 flex-1 w-full">
+      <main id="main" className="container-page py-6 sm:py-10 flex-1 w-full">
         {/* Breadcrumb Navigation */}
         <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-sm text-text-2">
           <Link to="/" className="hover:text-text flex items-center gap-1.5 transition-colors font-medium">

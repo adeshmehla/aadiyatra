@@ -128,7 +128,7 @@ export const HOTEL_READINESS_GROUPS = {
     },
     {
       id: 'team_verified',
-      label: 'Visited and verified in person by AadiYatra team',
+      label: 'Visited and verified in person by Rawaana team',
       fieldId: 'hotel-section-verification',
       check: ({ hotel }) => Boolean(hotel?.verified_by_team),
     },

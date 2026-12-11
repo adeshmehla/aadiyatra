@@ -10,6 +10,7 @@ import {
 } from '../components/cabs/CabListingSection';
 import { CabWhyChooseUs } from '../components/cabs/CabWhyChooseUs';
 import { useAuth } from '../context/AuthContext';
+import { usePageSeo } from '../lib/seo';
 import { CAB_FAQS } from '../data/cabFaqs';
 import {
   CabBookingDraft,
@@ -58,9 +59,12 @@ export const CabBookingPage: React.FC = () => {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [openFaqId, setOpenFaqId] = useState<string>('private-vs-shared');
 
-  useEffect(() => {
-    document.title = 'Private Outstation Cab Booking | AadiYatra';
-  }, []);
+  usePageSeo({
+    title: 'Private Outstation Cab Booking | Rawaana New Delhi',
+    description:
+      'Book private Sedan, SUV, Innova Crysta, or Tempo Traveller cabs for Shimla, Manali, Spiti, Mussoorie & Rishikesh from New Delhi and Chandigarh with all tolls included.',
+    canonicalPath: '/cabs',
+  });
 
   // Load minAdvanceHours config
   useEffect(() => {
@@ -153,7 +157,7 @@ export const CabBookingPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-bg text-text">
       <Header />
 
-      <main className="flex-1 w-full">
+      <main id="main" className="flex-1 w-full">
         {/* ── SECTION A: UBER-INSPIRED SPLIT HERO WITH EMBEDDED ROUTE PLANNER ── */}
         <section className="bg-white border-b border-line-soft">
           <div className="container-page py-10 sm:py-16 lg:py-20">

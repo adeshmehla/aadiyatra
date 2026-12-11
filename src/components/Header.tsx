@@ -130,6 +130,12 @@ export const Header: React.FC<HeaderProps> = ({ onSelectRegion }) => {
 
   return (
     <>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2.5 focus:rounded-btn focus:bg-accent focus:text-white focus:font-semibold focus:shadow-sh-2"
+      >
+        Skip to content
+      </a>
       <header
         className={`sticky top-0 z-40 h-16 sm:h-20 w-full transition-all duration-t ${
           isScrolled || !isHomeRoute

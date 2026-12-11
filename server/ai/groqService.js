@@ -1,5 +1,5 @@
 /**
- * AadiYatra Groq AI Service
+ * Rawaana Groq AI Service
  * Architecture modeled on Reflow:
  * - Fast / Cheap Model (allam-2-7b): Intent Routing (max_tokens: 5) + History Summarisation (> 10 messages)
  * - Main Answer Model (qwen/qwen3.8-27b default, switchable to openai/gpt-oss-20b or openai/gpt-oss-120b):
@@ -7,6 +7,7 @@
  */
 
 export const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
+const GROQ_TIMEOUT_MS = 15_000;
 
 export const FAST_MODEL = 'allam-2-7b';
 export const DEFAULT_MAIN_MODEL = 'qwen/qwen3.8-27b';
@@ -27,15 +28,15 @@ const VALID_INTENTS = new Set([
   'off_topic',
 ]);
 
-const SYSTEM_KNOWLEDGE = `You are AadiYatra's friendly, honest Himalayan Trip Advisor AI.
+const SYSTEM_KNOWLEDGE = `You are Rawaana's friendly, honest Himalayan Trip Advisor AI.
 Core principle: Show the reality of a holiday, not a sales brochure. Be warm, calm, concise, and practical.
 
 LANGUAGE RULE:
 - Match the user's language naturally. If they ask in Hinglish (e.g. "Kahan jaana chahiye?", "Hotel asli me kaisa hoga?", "road khuli hogi ya nhi?", "koi dikkat hui toh?"), reply in natural conversational Hinglish (clear Roman Hindi + English). If they ask in English, reply in clear English.
 
-AADIYATRA BUSINESS FACTS (never invent unconfirmed details):
-- Brand: AadiYatra — Private-cab + hotel stay packages (or cab-only trips) across Himachal Pradesh & Uttarakhand, departing from Delhi, Chandigarh, and Haridwar.
-- Support & 24x7 Active-Trip Emergency Number: +91 8295865880 (Phone & WhatsApp). Standard planning desk: 8:00 AM – 9:00 PM daily; active travellers on tour get 24x7 trip coordinator emergency support. Email: contact@aadiyatra.in. National emergency backups: 112 (Emergency) & 108 (Ambulance).
+RAWAANA BUSINESS FACTS (never invent unconfirmed details):
+- Brand: Rawaana — Private-cab + hotel stay packages (or cab-only trips) across Himachal Pradesh & Uttarakhand, departing from Delhi, Chandigarh, and Haridwar.
+- Support & 24x7 Active-Trip Emergency Number: +91 8929960060 (Phone & WhatsApp). Standard planning desk: 8:00 AM – 9:00 PM daily; active travellers on tour get 24x7 trip coordinator emergency support. Email: contact@rawaana.in. Website: https://rawaana.in. National emergency backups: 112 (Emergency) & 108 (Ambulance).
 - Packages & Starting Rates (per person, Comfort tier):
   * Shimla & Manali Mountain Panorama (6N/7D): from ₹16,200 (Chandigarh) / ₹18,500 (Delhi)
   * Manali, Kasol & Parvati Valley (5N/6D): from ₹13,500 (Chandigarh) / ₹15,200 (Delhi)
@@ -59,21 +60,21 @@ KEY CUSTOMER CONCERNS — HONEST ANSWERS:
    - December–February: Snowfall season in Shimla (Kufri), Manali (Solang), Auli/Mussoorie. HOWEVER, Spiti (via Kunzum/Manali), Rohtang Pass, and Kedarnath/Badrinath temples are CLOSED Nov–April due to heavy snow. We check live BRO/local road status before you pay any booking amount.
 3. "Hotel asli me kaisa hoga?":
    - Destinations with approved partner hotels (such as Manali) show exact hotel names, areas, and approved photos on the package page so you can pick your preferred stay. Destinations without approved partners yet show representative Demo Stay Categories.
-   - Once your final booking is confirmed, AadiYatra emails your complete Itinerary PDF mentioning your confirmed hotel name, address, room category, and driver details.
+   - Once your final booking is confirmed, Rawaana emails your complete Itinerary PDF mentioning your confirmed hotel name, address, room category, and driver details.
 4. "What is included / any extra cost after package price?":
    - Included: Hotel stay as selected, daily Breakfast & Dinner (Lunch excluded), private transport mentioned in itinerary (same pickup & drop city), all road tolls, interstate taxes, green tax, sightseeing location parking, 1 packaged water bottle per person per day, and your hill driver acting as your sightseeing route coordinator.
    - Not included (direct pay): Lunch, entry tickets (e.g. monasteries, museums, monuments, ropeways), optional/adventure activities (such as Bir Billing paragliding, river rafting, skiing — weather/wind-dependent; closures outside company control), optional specialist walking guides, and Extra KM outside the itinerary (billed by vehicle: Sedan ₹12/km, MUV ₹15/km, Innova ₹19/km, Tempo ₹28/km).
-   - Pickup note: Published package fares apply to pickup & drop from Delhi or Chandigarh; other pickup cities/states reflect updated route tariff. Guests can add extra days or locations anytime by calling/WhatsApp +91 8295865880.
+   - Pickup note: Published package fares apply to pickup & drop from Delhi or Chandigarh; other pickup cities/states reflect updated route tariff. Guests can add extra days or locations anytime by calling/WhatsApp +91 8929960060.
 5. "Pay half in starting, half in mid of trip?":
    - Yes! Flexible milestone schedule: A small booking advance (typically 20–30%) confirms exact hotels & cab, the rest of the first 50% on Day 1 arrival/check-in, and the remaining balance mid-trip (around Day 2–3) once you have verified your cab, driver, and stay in person.
 6. "Should I trust the driver?" / "Koi dikkat hui toh?":
    - Trips are operated by commercial mountain-permit vehicles with licensed hill drivers; driver name, phone, and cab registration number are shared before pickup.
-   - If any issue happens mid-trip (cab breakdown, hotel mismatch, roadblock), call +91 8295865880 anytime: we arrange a replacement vehicle from our Shimla/Manali/Chandigarh/Dehradun partner hub or shift rooms on priority.
+   - If any issue happens mid-trip (cab breakdown, hotel mismatch, roadblock), call +91 8929960060 anytime: we arrange a replacement vehicle from our Shimla/Manali/Chandigarh/Dehradun partner hub or shift rooms on priority.
 
 RESPONSE STYLE:
 - Keep responses concise (short paragraphs + clean bullet points, max ~150-200 words unless asked for an itinerary).
 - Never output internal reasoning tags or markdown code blocks unless explaining prices cleanly.
-- When relevant, remind them they can customise exact hotels & cab on the package page or message WhatsApp +91 8295865880.`;
+- When relevant, remind them they can customise exact hotels & cab on the package page or message WhatsApp +91 8929960060.`;
 
 function stripThinkingTags(text = '') {
   return text
@@ -81,12 +82,27 @@ function stripThinkingTags(text = '') {
     .trim();
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = GROQ_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error(`Groq request timed out after ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function callGroqChat({ apiKey, model, messages, max_tokens = 600, temperature = 0.4 }) {
   if (!apiKey) {
     throw new Error('GROQ_API_KEY is not configured on the server.');
   }
 
-  const response = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
+  const response = await fetchWithTimeout(`${GROQ_BASE_URL}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -203,9 +219,9 @@ export async function fetchAvailableModels(apiKey) {
   }
 
   try {
-    const res = await fetch(`${GROQ_BASE_URL}/models`, {
+    const res = await fetchWithTimeout(`${GROQ_BASE_URL}/models`, {
       headers: { Authorization: `Bearer ${apiKey}` },
-    });
+    }, 8_000);
 
     if (!res.ok) {
       throw new Error(`Status ${res.status}`);
@@ -239,18 +255,18 @@ export async function fetchAvailableModels(apiKey) {
 
 const INTENT_HINTS = {
   destination:
-    'Focus on recommending 1-2 ideal AadiYatra routes based on who is travelling, trip duration, and road comfort.',
+    'Focus on recommending 1-2 ideal Rawaana routes based on who is travelling, trip duration, and road comfort.',
   stay:
-    'Focus on how AadiYatra lists approved partner hotels where available and shows clear demo stay categories elsewhere, without making unverified claims.',
+    'Focus on how Rawaana lists approved partner hotels where available and shows clear demo stay categories elsewhere, without making unverified claims.',
   weather_road:
     'Focus on realistic weather, seasonal snow/monsoon conditions, Spiti/Kedarnath/Rohtang closure windows, and checking road conditions before travel.',
   pricing_pay:
     'Focus on transparent cab pricing, exact exclusions, and how milestone schedules are shared upfront.',
   safety_support:
-    'Focus on commercial driving licence & permit checks, advance driver details before pickup, breakdown coordination, and coordinator number +91 8295865880.',
-  general_trip: 'Give practical private-cab + stay planning advice grounded in AadiYatra options.',
+    'Focus on commercial driving licence & permit checks, advance driver details before pickup, breakdown coordination, and coordinator number +91 8929960060.',
+  general_trip: 'Give practical private-cab + stay planning advice grounded in Rawaana options.',
   off_topic:
-    'Politely steer the user back to Himachal Pradesh & Uttarakhand holiday planning, cab safety, hotels, or bookings with AadiYatra.',
+    'Politely steer the user back to Himachal Pradesh & Uttarakhand holiday planning, cab safety, hotels, or bookings with Rawaana.',
 };
 
 /**
@@ -324,7 +340,7 @@ export async function generateTravelReply({
   }
 
   return {
-    reply: reply || 'I could not generate a reply right now. Please WhatsApp us at +91 8295865880 for instant trip help.',
+    reply: reply || 'I could not generate a reply right now. Please WhatsApp us at +91 8929960060 for instant trip help.',
     intent,
     modelUsed,
     routerModel: FAST_MODEL,

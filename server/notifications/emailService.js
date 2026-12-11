@@ -50,7 +50,7 @@ function wrapEmailLayout({ title, subtitle, bodyHtml }) {
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:#f7f7f7; padding:24px; color:#222222;">
       <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #ebebeb; border-radius:16px; overflow:hidden;">
         <div style="background:#245C48; color:#ffffff; padding:20px 24px;">
-          <div style="font-size:13px; letter-spacing:0.06em; text-transform:uppercase; opacity:0.85;">AadiYatra · Himachal &amp; Uttarakhand</div>
+          <div style="font-size:13px; letter-spacing:0.06em; text-transform:uppercase; opacity:0.85;">Rawaana · Himachal &amp; Uttarakhand</div>
           <h1 style="margin:6px 0 0; font-size:20px; line-height:1.3;">${escapeHtml(title)}</h1>
           ${subtitle ? `<p style="margin:6px 0 0; font-size:14px; opacity:0.9;">${escapeHtml(subtitle)}</p>` : ''}
         </div>
@@ -58,7 +58,7 @@ function wrapEmailLayout({ title, subtitle, bodyHtml }) {
           ${bodyHtml}
         </div>
         <div style="padding:16px 24px; background:#f7f7f7; border-top:1px solid #ebebeb; font-size:12px; color:#5e5e5e;">
-          AadiYatra Travel Support · Phone / WhatsApp: +91 8295865880 · ${escapeHtml(process.env.GMAIL_USER || 'contact@aadiyatra.in')}
+          Rawaana Travel Support · Phone / WhatsApp: +91 8929960060 · ${escapeHtml(process.env.GMAIL_USER || 'contact@rawaana.in')}
         </div>
       </div>
     </div>
@@ -80,7 +80,7 @@ export async function sendEmail({ to, subject, html, text }) {
 
   try {
     const info = await transporter.sendMail({
-      from: `"AadiYatra Travel" <${process.env.GMAIL_USER}>`,
+      from: `"Rawaana Travel" <${process.env.GMAIL_USER}>`,
       to,
       subject,
       text: text || subject,
@@ -137,15 +137,15 @@ export async function sendCabRequestEmails(booking) {
   if (booking.customerDetails?.email) {
     results.customer = await sendEmail({
       to: booking.customerDetails.email,
-      subject: `AadiYatra Cab Request Received (${booking.referenceId})`,
+      subject: `Rawaana Cab Request Received (${booking.referenceId})`,
       html: wrapEmailLayout({
         title: 'We received your private cab request',
         subtitle: `Reference ${booking.referenceId}`,
         bodyHtml: `
           <p style="margin:0 0 12px;">Hi ${escapeHtml(booking.customerDetails.name)},</p>
-          <p style="margin:0 0 12px;">Thank you for submitting your private cab request with AadiYatra. <strong>Your cab is not automatically confirmed yet</strong>—our operations team is checking local vehicle availability, road permits, and finalizing your all-inclusive quotation.</p>
+          <p style="margin:0 0 12px;">Thank you for submitting your private cab request with Rawaana. <strong>Your cab is not automatically confirmed yet</strong>—our operations team is checking local vehicle availability, road permits, and finalizing your all-inclusive quotation.</p>
           ${summaryRows}
-          <p style="margin:12px 0 0;">You can track status anytime under <strong>My Bookings</strong> on our website. Driver name, phone number, and vehicle registration will be shared once confirmed and assigned.</p>
+          <p style="margin:12px 0 0;">You can track status anytime under <strong>My Bookings</strong> at <a href="https://rawaana.in/my-bookings" style="color:#245C48;">rawaana.in/my-bookings</a>. Driver name, phone number, and vehicle registration will be shared once confirmed and assigned.</p>
         `,
       }),
     });
@@ -187,7 +187,7 @@ export async function sendCabStatusUpdateEmail({ booking, eventType, customerMes
             booking.status === 'Awaiting Customer Approval' && booking.revisedQuotation
               ? `<div style="background:#FFF8E6; border:1px solid #F0D58A; border-radius:12px; padding:14px; margin:14px 0;">
                   <strong>Updated All-Inclusive Fare: ₹${Number(booking.revisedQuotation.amount).toLocaleString('en-IN')}</strong><br/>
-                  <span style="font-size:13px;">Please open <strong>My Bookings</strong> on AadiYatra to approve this quotation before confirmation.</span>
+                  <span style="font-size:13px;">Please open <a href="https://rawaana.in/my-bookings" style="color:#245C48;"><strong>My Bookings</strong> on Rawaana</a> to approve this quotation before confirmation.</span>
                 </div>`
               : ''
           }
@@ -246,7 +246,7 @@ export async function sendPackageInquiryEmails(inquiry) {
   if (inquiry.email) {
     results.customer = await sendEmail({
       to: inquiry.email,
-      subject: `AadiYatra Package Inquiry Received — ${inquiry.packageName}`,
+      subject: `Rawaana Package Inquiry Received — ${inquiry.packageName}`,
       html: wrapEmailLayout({
         title: 'We received your holiday package inquiry',
         subtitle: inquiry.packageName,

@@ -1,0 +1,34 @@
+# Rawaana
+
+> Private cab tours and curated hotel stay packages across Himachal Pradesh and Uttarakhand departing from New Delhi, Chandigarh, and Haridwar.
+
+## Brand & Contact
+- Website: https://rawaana.in
+- Base City: New Delhi, India
+- Phone & WhatsApp: +91 8929960060
+- Email: contact@rawaana.in
+- Support Hours: 8:00 AM – 9:00 PM (All 7 Days)
+
+## Core Rules & Transparency
+- Every cab and package vehicle is 100% private for the customer's group (zero shared-seat taxis).
+- Published package starting fares apply to pickup & drop from Delhi or Chandigarh (and Haridwar where noted). Custom pickup cities reflect adjusted route tariffs.
+- Package inclusions: accommodation, daily breakfast and dinner (lunch excluded), private cab, tolls, state entry taxes, sightseeing parking, and 1 packaged water bottle per guest per day.
+
+## Key Pages
+- [All Tour Packages](https://rawaana.in/packages)
+- [Private Outstation Cab Booking](https://rawaana.in/cabs)
+- [Hotel Partner Onboarding](https://rawaana.in/partners)
+- [About Rawaana](https://rawaana.in/about)
+- [Contact & Traveller Support](https://rawaana.in/contact)
+- [Privacy Policy](https://rawaana.in/privacy)
+- [Terms & Conditions](https://rawaana.in/terms)
+
+## Packages Overview
+- [Shimla & Manali Mountain Panorama](https://rawaana.in/package/shimla-manali): 6 nights / 7 days, Delhi/Chandigarh → Shimla → Kullu Valley → Manali → Solang Valley → Return — Comfort starting ₹16,200 / ₹18,500 per person.
+- [Manali, Kasol & Parvati Valley](https://rawaana.in/package/manali-kasol): 5 nights / 6 days, Delhi/Chandigarh → Kasol → Manikaran → Naggar → Old Manali → Return — Comfort starting ₹13,500 / ₹15,200 per person.
+- [Dharamshala, Bir Billing & Dalhousie](https://rawaana.in/package/dharamshala-bir-khajjiar): 6 nights / 7 days, Delhi/Chandigarh → McLeod Ganj → Bir Landing → Dalhousie → Khajjiar → Return — Comfort starting ₹17,200 / ₹19,500 per person.
+- [Spiti Valley High-Altitude Expedition](https://rawaana.in/package/spiti-valley-expedition): 8 nights / 9 days, Chandigarh → Narkanda → Sangla → Kalpa → Tabo → Kaza → Key → Chandratal → Manali — Comfort starting ₹26,500 / ₹28,900 per person.
+- [Haridwar, Rishikesh & Queen of Hills](https://rawaana.in/package/haridwar-rishikesh-mussoorie): 5 nights / 6 days, Delhi/Haridwar → Har Ki Pauri → Tapovan Rishikesh → Mussoorie Mall Road → Return — Comfort starting ₹15,600 / ₹14,800 per person.
+- [Kedarnath & Badrinath Sacred Yatra](https://rawaana.in/package/kedarnath-badrinath-do-dham): 5 nights / 6 days, Haridwar → Guptkashi → Kedarnath Ji → Pipalkoti → Badrinath Ji → Haridwar — Comfort starting ₹21,500 / ₹20,900 per person.
+- [Manali Long Weekend & Solang Valley](https://rawaana.in/package/manali-short-break): 3 nights / 4 days, Delhi/Chandigarh → Mandi → Kullu → Old Manali → Solang Valley → Return — Comfort starting ₹9,800 / ₹11,200 per person.
+- [Shimla Heritage & Kufri Woods](https://rawaana.in/package/shimla-short-break): 3 nights / 4 days, Delhi/Chandigarh → Timber Trail → Shimla Mall Road → Kufri Ridge → Return — Comfort starting ₹8,800 / ₹10,400 per person.

@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /partner
+Disallow: /owner
+Disallow: /api/
+Disallow: /login
+Disallow: /my-bookings
+Disallow: /cabs/review
+
+Sitemap: https://rawaana.in/sitemap.xml

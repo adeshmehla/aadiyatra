@@ -408,10 +408,10 @@ export const CabListingSection: React.FC<CabListingSectionProps> = ({
           <div className="space-y-6 pt-2">
             <div className="rounded-card border border-line bg-white p-5 sm:p-6 text-sm text-text-2 space-y-2">
               <strong className="text-text font-semibold block">
-                Why AadiYatra all-inclusive pricing avoids surprise highway charges
+                Why Rawaana all-inclusive pricing avoids surprise highway charges
               </strong>
               <p className="leading-relaxed">
-                Standard aggregators (such as MakeMyTrip, Savaari, or Gozo base quotes) typically advertise base rental only—charging an extra ₹950–₹1,400 for highway tolls &amp; Himachal/Uttarakhand green taxes plus ₹400–₹700/day driver allowance at checkpoints. AadiYatra bundles those mandatory charges upfront with transparent extra-KM rates (<strong>₹10/km Hatchback · ₹12/km Sedan · ₹15/km MUV/SUV · ₹19/km Innova · ₹28/km Tempo</strong>) and standard <strong>250 km/day</strong> round-trip limits.
+                Standard aggregators (such as MakeMyTrip, Savaari, or Gozo base quotes) typically advertise base rental only—charging an extra ₹950–₹1,400 for highway tolls &amp; Himachal/Uttarakhand green taxes plus ₹400–₹700/day driver allowance at checkpoints. Rawaana bundles those mandatory charges upfront with transparent extra-KM rates (<strong>₹10/km Hatchback · ₹12/km Sedan · ₹15/km MUV/SUV · ₹19/km Innova · ₹28/km Tempo</strong>) and standard <strong>250 km/day</strong> round-trip limits.
               </p>
             </div>
 

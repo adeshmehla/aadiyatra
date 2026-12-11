@@ -210,16 +210,16 @@ export async function applyAsPartner(
   // 5. Email confirmation to applicant & admin alert (non-blocking if SMTP not configured)
   const emailSender = sendEmailFn || sendEmail;
   if (sendEmailFn || isGmailConfigured()) {
-    const portalHint = siteOrigin ? `${siteOrigin.replace(/\/+$/, '')}/partners` : 'AadiYatra';
+    const portalHint = siteOrigin ? `${siteOrigin.replace(/\/+$/, '')}/partners` : 'Rawaana';
     await Promise.all([
       emailSender({
         to: email,
-        subject: `We received your AadiYatra hotel partner request — ${hotelName}`,
+        subject: `We received your Rawaana hotel partner request — ${hotelName}`,
         html: `<p>Hi ${contactName},</p>
-          <p>Thank you for applying to list <strong>${hotelName}</strong> (${destination.toUpperCase()}) with AadiYatra.</p>
+          <p>Thank you for applying to list <strong>${hotelName}</strong> (${destination.toUpperCase()}) with Rawaana.</p>
           <p>Our onboarding team will review your details and reach out <strong>${PARTNER_REPLY_WINDOW}</strong> on <strong>${normalizedPhone}</strong> or email.</p>
           <p>After your verification call, we will send you a partner invite link to complete your 5-step hotel setup (photos, rooms, rates, and documents).</p>
-          <p>Warm regards,<br/>AadiYatra Team (${portalHint})</p>`,
+          <p>Warm regards,<br/>Rawaana Team (${portalHint})</p>`,
       }).catch(() => {}),
       emailSender({
         to: getAdminAlertEmail(),
@@ -454,9 +454,9 @@ export async function invitePartnerFromApplication(
   if (sendEmailFn || isGmailConfigured()) {
     await emailSender({
       to: email,
-      subject: `You are invited to AadiYatra Partner Portal — ${app.hotel_name}`,
+      subject: `You are invited to Rawaana Partner Portal — ${app.hotel_name}`,
       html: `<p>Hi ${app.contact_name},</p>
-        <p>Your property <strong>${app.hotel_name}</strong> (${String(app.destination).toUpperCase()}) has been set up as a draft in AadiYatra Partner Portal.</p>
+        <p>Your property <strong>${app.hotel_name}</strong> (${String(app.destination).toUpperCase()}) has been set up as a draft in Rawaana Partner Portal.</p>
         <p>Click the button/link below to set your password and complete your 5-step hotel checklist (details, rooms &amp; rates, photos, contacts, and submit for review):</p>
         <p><a href="${actionLink}" style="display:inline-block;padding:12px 20px;background:#245C48;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;">Open Partner Portal</a></p>
         <p>If the link above asks you to sign in directly later, use <a href="${redirectTo}">${redirectTo}</a>.</p>`,
@@ -567,11 +567,11 @@ export async function saveOwnerHotelStep(ownerUser, hotelId, body) {
     return {
       ok: false,
       status: 400,
-      error: 'Live properties cannot be edited directly here. Contact AadiYatra team to request live changes.',
+      error: 'Live properties cannot be edited directly here. Contact Rawaana team to request live changes.',
     };
   }
   if (existing.status === 'suspended') {
-    return { ok: false, status: 400, error: 'This listing is currently paused. Contact AadiYatra support.' };
+    return { ok: false, status: 400, error: 'This listing is currently paused. Contact Rawaana support.' };
   }
 
   const submitForReview = Boolean(body?.submitForReview);

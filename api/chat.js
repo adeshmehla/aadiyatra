@@ -27,7 +27,7 @@ export default async function handler(req, res) {
   } catch (err) {
     console.error('[api/chat] Error:', err);
     res.status(500).json({
-      error: err?.message || 'Could not reach AadiYatra AI advisor right now.',
+      error: err?.message || 'Could not reach Rawaana AI advisor right now.',
     });
   }
 }

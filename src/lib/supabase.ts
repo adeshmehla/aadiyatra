@@ -14,6 +14,7 @@ export function isBrowserSupabaseConfigured(): boolean {
 }
 
 export function getBrowserSupabase(): SupabaseClient | null {
+  if (typeof window === 'undefined') return null;
   if (!isBrowserSupabaseConfigured()) return null;
   if (!browserClient) {
     const url = String(import.meta.env.VITE_SUPABASE_URL).trim();

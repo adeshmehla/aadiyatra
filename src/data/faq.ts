@@ -69,7 +69,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: 'Hotel asli me kaisa hoga? (Will the rooms match the photos?)',
     subtitle: 'Exact named stays instead of vague "3-star equivalent" guesses',
     answer:
-      'You never book a blind category with AadiYatra. Every package page lets you pick your exact named hotel and room tier (Comfort, Premium, or Luxury). Before you pay an advance, our coordinator sends recent unedited room, bathroom, and balcony-view photos on WhatsApp and confirms winter heater and geyser availability.',
+      'You never book a blind category with Rawaana. Every package page lets you pick your exact named hotel and room tier (Comfort, Premium, or Luxury). Before you pay an advance, our coordinator sends recent unedited room, bathroom, and balcony-view photos on WhatsApp and confirms winter heater and geyser availability.',
     highlights: [
       'Choose exact named properties while customising',
       'Unedited room & washroom photos shared on WhatsApp before deposit',
@@ -117,7 +117,7 @@ export const FAQ_ITEMS: FaqItem[] = [
       'Driver name, phone & cab plate shared before departure',
       'Zero-tolerance policy for rash driving or unscheduled detours',
     ],
-    promptForAi: 'What driver and vehicle checks does AadiYatra perform?',
+    promptForAi: 'What driver and vehicle checks does Rawaana perform?',
   },
   {
     id: 'koi-dikkat-hui-toh',

@@ -293,8 +293,8 @@ export async function handleCabAndAuthRoute(
       const recipient = getAdminAlertEmail();
       const result = await sendEmail({
         to: recipient,
-        subject: 'AadiYatra Gmail SMTP Test Alert',
-        html: '<p>Your free Gmail SMTP integration for AadiYatra booking alerts is working cleanly.</p>',
+        subject: 'Rawaana Gmail SMTP Test Alert',
+        html: '<p>Your free Gmail SMTP integration for Rawaana booking alerts is working cleanly.</p>',
       });
       return { status: result.sent ? 200 : 400, payload: result };
     }

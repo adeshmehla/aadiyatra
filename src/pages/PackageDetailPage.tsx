@@ -26,6 +26,7 @@ import { CustomizationModules } from '../components/CustomizationModules';
 import { PricingBookingPanel, PriceBreakdownItem, StaySidebarItem } from '../components/PricingBookingPanel';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
+import { usePageSeo } from '../lib/seo';
 
 const STORAGE_KEY_PREFIX = 'aadiyatra_package_custom_';
 
@@ -38,6 +39,14 @@ export const PackageDetailPage: React.FC = () => {
   const pkg: PackageItem | undefined = useMemo(() => {
     return PACKAGES.find(p => p.slug === cleanSlug);
   }, [cleanSlug]);
+
+  usePageSeo({
+    title: pkg ? `${pkg.name} | Rawaana New Delhi` : 'Tour Package | Rawaana New Delhi',
+    description: pkg
+      ? `${pkg.duration} private cab and hotel tour (${pkg.route}). Starting from Delhi/Chandigarh/Haridwar with clear inclusions and customisable stays.`
+      : 'Customise Himachal Pradesh & Uttarakhand tour packages with private cabs and stays from New Delhi & Chandigarh.',
+    canonicalPath: pkg ? `/package/${pkg.slug}` : '/packages',
+  });
 
   // Reactive URL search params
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
@@ -881,7 +890,8 @@ export const PackageDetailPage: React.FC = () => {
       </div>
 
       {/* ── MAIN CONTENT CONTAINER (2 COLUMNS ON DESKTOP) ────────────────────── */}
-      <main id="overview-section" className="container-page py-6 sm:py-10 flex-1 w-full scroll-mt-40">
+      <main id="main" className="container-page py-6 sm:py-10 flex-1 w-full">
+        <div id="overview-section" className="scroll-mt-40">
         
         {/* Title, Subtitle and Top Action */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
@@ -1012,7 +1022,7 @@ export const PackageDetailPage: React.FC = () => {
                 {/* Included */}
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-accent">
-                    ✓ Provided by AadiYatra (Included)
+                    ✓ Provided by Rawaana (Included)
                   </h4>
                   <ul className="space-y-2 text-text leading-relaxed">
                     <li className="flex items-start gap-2">
@@ -1099,7 +1109,7 @@ export const PackageDetailPage: React.FC = () => {
                 </strong>
                 <p className="leading-relaxed">
                   {pkg.slug === 'dharamshala-bir-khajjiar'
-                    ? 'Bir Billing Paragliding Note: Tandem flights strictly depend on live wind direction, weather clearance, and local authority permissions. Flights may close without prior notice; AadiYatra is not responsible for weather cancellations or third-party operator refunds.'
+                    ? 'Bir Billing Paragliding Note: Tandem flights strictly depend on live wind direction, weather clearance, and local authority permissions. Flights may close without prior notice; Rawaana is not responsible for weather cancellations or third-party operator refunds.'
                     : 'Weather & Activity Dependency: Adventure activities (such as Bir Billing paragliding, Solang snow sports/ropeway, Rishikesh rafting, or high-altitude passes) depend strictly on daily weather, wind speed, and government orders. If closed or halted due to weather, the company is not responsible for activity closures or refunds.'}
                 </p>
               </div>
@@ -1168,6 +1178,7 @@ export const PackageDetailPage: React.FC = () => {
             onScrollToCustomise={scrollToCustomisation}
           />
 
+        </div>
         </div>
       </main>
 

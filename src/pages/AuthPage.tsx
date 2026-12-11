@@ -56,10 +56,10 @@ export const AuthPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (mode === 'login') document.title = 'Sign In | AadiYatra';
-    else if (mode === 'register') document.title = 'Create Account | AadiYatra';
-    else if (mode === 'forgot') document.title = 'Reset Password | AadiYatra';
-    else document.title = 'Set New Password | AadiYatra';
+    if (mode === 'login') document.title = 'Sign In | Rawaana';
+    else if (mode === 'register') document.title = 'Create Account | Rawaana';
+    else if (mode === 'forgot') document.title = 'Reset Password | Rawaana';
+    else document.title = 'Set New Password | Rawaana';
   }, [mode]);
 
   useEffect(() => {
@@ -146,7 +146,7 @@ export const AuthPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-bg text-text">
       <Header />
 
-      <main className="flex-1 section">
+      <main id="main" className="flex-1 section">
         <div className="container-page max-w-md">
           {requestedRedirect?.includes('/cabs/review') && (
             <div className="mb-6 p-4 rounded-card bg-accent-soft border border-accent/20 text-sm text-text">
@@ -208,16 +208,16 @@ export const AuthPage: React.FC = () => {
 
             <h1 className="text-2xl font-bold text-text mb-1">
               {mode === 'login'
-                ? 'Sign in to AadiYatra'
+                ? 'Sign in to Rawaana'
                 : mode === 'register'
-                ? 'Create your AadiYatra account'
+                ? 'Create your Rawaana account'
                 : mode === 'forgot'
                 ? 'Reset your password'
                 : 'Choose a new password'}
             </h1>
             <p className="text-sm text-text-2 mb-6">
               {mode === 'login'
-                ? 'One sign-in for travellers, hotel partners, and AadiYatra team members.'
+                ? 'One sign-in for travellers, hotel partners, and Rawaana team members.'
                 : mode === 'register'
                 ? 'Track cab bookings, fare confirmations, and driver details in one place.'
                 : mode === 'forgot'

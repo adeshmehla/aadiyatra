@@ -29,6 +29,13 @@ import { PARTNER_REPLY_WINDOW } from '../server/hotels/partnerConfig.js';
 import { handleHotelsRoute } from '../server/hotels/router.js';
 import { handleCabAndAuthRoute } from '../server/cabs/router.js';
 import { createIpRateLimiter, resetAllRateLimiters } from '../server/security/rateLimit.js';
+import { createRequestHandler } from '../server.js';
+import {
+  SECURITY_HEADERS,
+  isBlockedSensitivePath,
+  getCacheControlHeader,
+} from '../server/security/httpSiteSecurity.js';
+import { EventEmitter } from 'node:events';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -1267,4 +1274,123 @@ test('Phase E: rate limits protect inquiry/lookup endpoints, and local seed data
   // 3. No ops demo account remains seeded in server/db/data.json
   const seedRaw = fs.readFileSync(path.join(ROOT, 'server/db/data.json'), 'utf8');
   assert.equal(seedRaw.includes('ops@aadiyatra.in'), false);
+});
+
+// ── 9. RAWAANA INFRASTRUCTURE, SECURITY HEADERS, 404s & SSR/SEO ARTIFACTS ─────
+
+function invokeHandler(handler, { method = 'GET', url = '/', headers = {} } = {}) {
+  return new Promise(resolve => {
+    const req = new EventEmitter();
+    req.method = method;
+    req.url = url;
+    req.headers = headers;
+    req.socket = { remoteAddress: '198.51.100.77' };
+
+    const chunks = [];
+    let statusCode = 200;
+    let resHeaders = {};
+
+    const res = {
+      writeHead(code, hdrs = {}) {
+        statusCode = code;
+        resHeaders = Object.fromEntries(
+          Object.entries(hdrs).map(([k, v]) => [k.toLowerCase(), String(v)])
+        );
+      },
+      end(data) {
+        if (data) chunks.push(Buffer.isBuffer(data) ? data : Buffer.from(String(data)));
+        resolve({ status: statusCode, headers: resHeaders, body: Buffer.concat(chunks) });
+      },
+    };
+
+    handler(req, res);
+    if (method === 'GET' || method === 'HEAD') {
+      req.emit('end');
+    }
+  });
+}
+
+test('HTTP security: server blocks dotfiles/sensitive paths and unknown routes with real 404 while setting all security headers', async () => {
+  const distDir = path.join(ROOT, 'dist');
+  const handler = createRequestHandler({ distDir });
+
+  // 1. Sensitive path predicates
+  for (const p of ['/.env', '/.env.local', '/.git/config', '/.htpasswd', '/phpinfo.php', '/backup.sql', '/../server.js']) {
+    assert.equal(isBlockedSensitivePath(p), true, `${p} should be blocked`);
+    const res = await invokeHandler(handler, { url: p });
+    assert.equal(res.status, 404, `${p} must return HTTP 404`);
+    assert.equal(res.headers['x-robots-tag'], 'noindex');
+    assert.ok(res.headers['strict-transport-security']);
+    assert.ok(res.headers['content-security-policy']);
+    assert.equal(res.headers['x-content-type-options'], 'nosniff');
+    assert.equal(res.headers['x-frame-options'], 'SAMEORIGIN');
+  }
+
+  // 2. /.well-known/security.txt IS allowed
+  assert.equal(isBlockedSensitivePath('/.well-known/security.txt'), false);
+
+  // 3. Unknown routes must return real HTTP 404 (not soft-200 index.html)
+  const missingPage = await invokeHandler(handler, { url: '/this-route-does-not-exist-rawaana' });
+  assert.equal(missingPage.status, 404);
+  assert.equal(missingPage.headers['x-robots-tag'], 'noindex');
+
+  // 4. Health check endpoint works with no-store & security headers
+  const health = await invokeHandler(handler, { url: '/api/health' });
+  assert.equal(health.status, 200);
+  const parsedHealth = JSON.parse(health.body.toString('utf8'));
+  assert.equal(parsedHealth.ok, true);
+  assert.equal(parsedHealth.service, 'rawaana');
+  assert.equal(health.headers['cache-control'], 'no-store');
+
+  // 5. Prerendered home, sitemap, robots, llms, security.txt & dynamic SPA route return 200 with security headers
+  if (fs.existsSync(path.join(distDir, 'index.html'))) {
+    const home = await invokeHandler(handler, { url: '/', headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(home.status, 200);
+    assert.equal(home.headers['content-encoding'], 'gzip');
+    for (const hKey of Object.keys(SECURITY_HEADERS)) {
+      assert.ok(home.headers[hKey.toLowerCase()], `Missing security header: ${hKey}`);
+    }
+
+    const secTxt = await invokeHandler(handler, { url: '/.well-known/security.txt' });
+    assert.equal(secTxt.status, 200);
+    assert.ok(secTxt.body.toString('utf8').includes('contact@rawaana.in'));
+
+    const sitemap = await invokeHandler(handler, { url: '/sitemap.xml' });
+    assert.equal(sitemap.status, 200);
+    assert.ok(sitemap.headers['content-type'].includes('application/xml'));
+    assert.ok(sitemap.body.toString('utf8').includes('https://rawaana.in/package/shimla-manali'));
+
+    const robots = await invokeHandler(handler, { url: '/robots.txt' });
+    assert.equal(robots.status, 200);
+    assert.ok(robots.body.toString('utf8').includes('Sitemap: https://rawaana.in/sitemap.xml'));
+
+    const adminSpa = await invokeHandler(handler, { url: '/admin' });
+    assert.equal(adminSpa.status, 200);
+    assert.equal(adminSpa.headers['cache-control'], 'no-store');
+  }
+
+  assert.equal(getCacheControlHeader('/assets/app-abc123.js', '.js'), 'public, max-age=31536000, immutable');
+  assert.equal(getCacheControlHeader('/images/hero-image.jpg', '.jpg'), 'public, max-age=2592000');
+  assert.equal(getCacheControlHeader('/packages', '.html'), 'public, max-age=300, must-revalidate');
+});
+
+test('SSR SEO artifacts: dist/index.html & package pages have real H1, canonical, OG tags, and Rawaana NAP without leaked secrets', () => {
+  const distIndex = path.join(ROOT, 'dist/index.html');
+  const pkgIndex = path.join(ROOT, 'dist/package/shimla-manali/index.html');
+  assert.equal(fs.existsSync(distIndex), true, 'dist/index.html must exist after npm run build');
+  assert.equal(fs.existsSync(pkgIndex), true, 'dist/package/shimla-manali/index.html must exist');
+
+  const homeHtml = fs.readFileSync(distIndex, 'utf8');
+  assert.match(homeHtml, /<h1[^>]*>Your next Himalayan escape starts here\.<\/h1>/i);
+  assert.match(homeHtml, /<link rel="canonical" href="https:\/\/rawaana\.in\/"/);
+  assert.match(homeHtml, /<meta property="og:title"/);
+  assert.match(homeHtml, /\+91 8929960060/);
+  assert.match(homeHtml, /contact@rawaana\.in/);
+  assert.equal(homeHtml.includes('aadiyatra.in'), false);
+  assert.equal(homeHtml.includes('aadiyatra.vercel.app'), false);
+
+  const pkgHtml = fs.readFileSync(pkgIndex, 'utf8');
+  assert.match(pkgHtml, /<link rel="canonical" href="https:\/\/rawaana\.in\/package\/shimla-manali"/);
+  assert.match(pkgHtml, /"@type":"TouristTrip"/);
+  assert.match(pkgHtml, /<h1[^>]*>Shimla &amp; Manali/i);
 });

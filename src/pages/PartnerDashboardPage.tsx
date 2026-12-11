@@ -144,7 +144,7 @@ export const PartnerDashboardPage: React.FC = () => {
   const [photoFeedback, setPhotoFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = 'Hotel Partner Dashboard | AadiYatra';
+    document.title = 'Hotel Partner Dashboard | Rawaana';
   }, []);
 
   const loadOwnerHotels = useCallback(async (token: string) => {
@@ -284,7 +284,7 @@ export const PartnerDashboardPage: React.FC = () => {
       }
       setSaveMessage(
         submitForReview
-          ? 'Submitted for AadiYatra team review!'
+          ? 'Submitted for Rawaana team review!'
           : 'Draft progress saved cleanly.'
       );
       await loadOwnerHotels(accessToken);
@@ -422,7 +422,7 @@ export const PartnerDashboardPage: React.FC = () => {
   return (
     <ConsoleShell
       title="Hotel Partner Portal"
-      subtitle="Complete your 5-step onboarding checklist to go live on AadiYatra packages."
+      subtitle="Complete your 5-step onboarding checklist to go live on Rawaana packages."
       roleLabel="Hotel Partner"
       userEmail={partnerEmail}
       activeNavId={activeStep}
@@ -471,7 +471,7 @@ export const PartnerDashboardPage: React.FC = () => {
         <div className="rounded-card border border-line bg-white p-8 text-center space-y-3">
           <h2 className="text-xl font-bold text-text">No property linked to this account yet</h2>
           <p className="text-sm text-text-2 max-w-md mx-auto">
-            Apply on our onboarding page or contact AadiYatra operations so our team can link your property shell here.
+            Apply on our onboarding page or contact Rawaana operations so our team can link your property shell here.
           </p>
           <Link to="/partners" className="btn btn-primary min-h-[44px] h-[44px] px-5 text-sm">
             Go to Partner Application
@@ -523,7 +523,7 @@ export const PartnerDashboardPage: React.FC = () => {
                 <AlertTriangle className="w-5 h-5 text-danger shrink-0 mt-0.5" />
                 <div>
                   <strong className="block font-bold text-text">
-                    Needs changes — message from AadiYatra Team:
+                    Needs changes — message from Rawaana Team:
                   </strong>
                   <p className="mt-0.5">{activeHotel.review_note}</p>
                 </div>
@@ -532,7 +532,7 @@ export const PartnerDashboardPage: React.FC = () => {
 
             {isLockedLive && (
               <div className="p-3.5 rounded-input bg-accent-soft border border-accent/25 text-xs sm:text-sm text-accent font-medium">
-                This property is currently <strong>{statusLabel}</strong>. Live details and rates cannot be overwritten directly — contact AadiYatra support if you need updates.
+                This property is currently <strong>{statusLabel}</strong>. Live details and rates cannot be overwritten directly — contact Rawaana support if you need updates.
               </div>
             )}
           </div>
@@ -1039,7 +1039,7 @@ export const PartnerDashboardPage: React.FC = () => {
                   Step 4: Owner contact and documents (Private)
                 </h2>
                 <p className="text-xs text-text-2 mt-0.5">
-                  Kept private with AadiYatra Operations for booking confirmations and verification.
+                  Kept private with Rawaana Operations for booking confirmations and verification.
                 </p>
               </div>
 
@@ -1107,7 +1107,7 @@ export const PartnerDashboardPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">Notes for AadiYatra Operations</label>
+                <label className="block text-xs font-bold mb-1">Notes for Rawaana Operations</label>
                 <textarea
                   rows={2}
                   disabled={isLockedLive}
@@ -1176,7 +1176,7 @@ export const PartnerDashboardPage: React.FC = () => {
 
               <div className="p-4 rounded-card bg-surface border border-line-soft space-y-2 text-xs sm:text-sm text-text-2">
                 <strong className="text-text block">What happens after approval?</strong>
-                <p>1. Your property name and approved photos go Live inside matching AadiYatra tour packages.</p>
+                <p>1. Your property name and approved photos go Live inside matching Rawaana tour packages.</p>
                 <p>2. Travellers see combined cab + stay estimates computed securely on our server — never your confidential tariff.</p>
                 <p>3. When a customer selects your property for a confirmed trip, our operations desk coordinates room confirmation directly with you.</p>
               </div>
@@ -1196,7 +1196,7 @@ export const PartnerDashboardPage: React.FC = () => {
                     className="btn btn-primary min-h-[48px] px-6 text-sm"
                   >
                     <Send className="w-4 h-4" />
-                    <span>Submit for AadiYatra Review</span>
+                    <span>Submit for Rawaana Review</span>
                   </button>
                 </div>
               )}

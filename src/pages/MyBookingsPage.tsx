@@ -16,7 +16,7 @@ export const MyBookingsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = 'My Cab Bookings | AadiYatra';
+    document.title = 'My Cab Bookings | Rawaana';
   }, []);
 
   useEffect(() => {

@@ -102,7 +102,7 @@ export const AdminCabsPage: React.FC<AdminCabsPageProps> = ({
   }, [initialStageHint?.seq, initialStageHint?.stage]);
 
   useEffect(() => {
-    document.title = 'Cab Operations Console | AadiYatra';
+    document.title = 'Cab Operations Console | Rawaana';
   }, []);
 
   const loadAdminData = useCallback(async () => {
@@ -243,7 +243,7 @@ export const AdminCabsPage: React.FC<AdminCabsPageProps> = ({
               </div>
               <h1 className="text-2xl font-bold text-text">Operations Staff Access Required</h1>
               <p className="text-sm text-text-2">
-                Only authorized AadiYatra operations staff can inspect supplier costs, calculate internal margins, approve routes, and assign drivers.
+                Only authorized Rawaana operations staff can inspect supplier costs, calculate internal margins, approve routes, and assign drivers.
               </p>
               <Link to="/login?redirect=/admin/cabs" className="btn btn-primary">
                 Sign in with Operations Account

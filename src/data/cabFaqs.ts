@@ -9,7 +9,7 @@ export const CAB_FAQS: CabFaqItem[] = [
     id: 'private-vs-shared',
     question: 'Is this a private cab or shared cab?',
     answer:
-      'Every AadiYatra booking is 100% private. The entire vehicle is reserved exclusively for you and your group — we do not sell shared cabs or individual per-seat tickets.',
+      'Every Rawaana booking is 100% private. The entire vehicle is reserved exclusively for you and your group — we do not sell shared cabs or individual per-seat tickets.',
   },
   {
     id: 'two-people',

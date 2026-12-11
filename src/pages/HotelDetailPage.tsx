@@ -82,7 +82,7 @@ export const HotelDetailPage: React.FC = () => {
       url: img.url as string,
       caption: `${img.caption || img.category} · ${
         img.source === 'aadiyatra-team'
-          ? 'Photo by AadiYatra team'
+          ? 'Photo by Rawaana team'
           : img.source === 'hotel-provided'
           ? 'Photo provided by the hotel'
           : 'Representative demo photo'
@@ -94,7 +94,7 @@ export const HotelDetailPage: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-bg text-text">
       <Header />
 
-      <main className="flex-1 section bg-surface/30">
+      <main id="main" className="flex-1 section bg-surface/30">
         <div className="container-page max-w-5xl space-y-8">
           <div className="flex items-center justify-between gap-4">
             <Link

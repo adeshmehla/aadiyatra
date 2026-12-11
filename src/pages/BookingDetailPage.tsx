@@ -343,7 +343,7 @@ export const BookingDetailPage: React.FC = () => {
 
                   {/* Customer Support */}
                   <div className="rounded-card border border-line bg-white p-6 shadow-sh-1 space-y-3">
-                    <h3 className="text-base font-semibold text-text">AadiYatra Operations Support</h3>
+                    <h3 className="text-base font-semibold text-text">Rawaana Operations Support</h3>
                     <p className="text-sm text-text-2">
                       Need to adjust stops or ask about verification? Contact our human support team with reference{' '}
                       <strong className="text-text">{booking.referenceId}</strong>.

@@ -83,7 +83,7 @@ export const FloatingChatbot: React.FC = () => {
       {isWidgetOpen && (
         <div
           role="dialog"
-          aria-label="AadiYatra AI Trip Assistant"
+          aria-label="Rawaana AI Trip Assistant"
           className="mb-3 w-[calc(100vw-2rem)] sm:w-[410px] h-[min(590px,calc(100dvh-130px))] rounded-modal bg-bg border border-line shadow-sh-2 flex flex-col overflow-hidden"
         >
           {/* Header */}
@@ -95,7 +95,7 @@ export const FloatingChatbot: React.FC = () => {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-base font-semibold text-text truncate">
-                    AadiYatra AI
+                    Rawaana AI
                   </h2>
                   <span
                     className="w-2 h-2 rounded-full bg-accent shrink-0"
@@ -149,7 +149,7 @@ export const FloatingChatbot: React.FC = () => {
             </div>
 
             <a
-              href={getWhatsAppLink('Hi AadiYatra, I want quick help planning my trip.')}
+              href={getWhatsAppLink('Hi Rawaana, I want quick help planning my trip.')}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs font-semibold text-accent hover:text-accent-hover inline-flex items-center gap-1 shrink-0"
@@ -248,7 +248,7 @@ export const FloatingChatbot: React.FC = () => {
             className="p-3 bg-bg border-t border-line-soft flex items-center gap-2 shrink-0"
           >
             <label htmlFor="floating-chat-input" className="sr-only">
-              Ask AadiYatra AI a question
+              Ask Rawaana AI a question
             </label>
             <input
               ref={inputRef}
@@ -275,11 +275,11 @@ export const FloatingChatbot: React.FC = () => {
       <div className="flex items-center gap-2.5">
         {!hideFloatingWhatsApp && (
           <a
-            href={getWhatsAppLink('Hi AadiYatra, I would like to plan a Himalayan tour package.')}
+            href={getWhatsAppLink('Hi Rawaana, I would like to plan a Himalayan tour package.')}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => trackWhatsAppClick('floating_button')}
-            aria-label="Chat with AadiYatra on WhatsApp"
+            aria-label="Chat with Rawaana on WhatsApp"
             title="Chat on WhatsApp"
             className={`${
               isPackageDetail ? 'hidden lg:flex' : 'flex'
@@ -295,7 +295,7 @@ export const FloatingChatbot: React.FC = () => {
           type="button"
           onClick={() => setIsWidgetOpen(!isWidgetOpen)}
           aria-expanded={isWidgetOpen}
-          aria-label={isWidgetOpen ? 'Close AadiYatra AI Assistant' : 'Open AadiYatra AI Assistant'}
+          aria-label={isWidgetOpen ? 'Close Rawaana AI Assistant' : 'Open Rawaana AI Assistant'}
           className="min-h-[50px] px-4 sm:px-5 rounded-pill bg-accent hover:bg-accent-hover text-white shadow-sh-2 border border-white/15 flex items-center gap-2.5 cursor-pointer transition-transform active:scale-95"
         >
           {isWidgetOpen ? (
@@ -306,7 +306,7 @@ export const FloatingChatbot: React.FC = () => {
           ) : (
             <>
               <MessageCircle className="w-5 h-5 shrink-0" />
-              <span className="text-sm font-semibold whitespace-nowrap">Ask AadiYatra AI</span>
+              <span className="text-sm font-semibold whitespace-nowrap">Ask Rawaana AI</span>
             </>
           )}
         </button>

@@ -24,11 +24,12 @@ export const Footer: React.FC = () => {
               <p className="text-sm text-secondary leading-relaxed mb-4">
                 {SITE_CONFIG.description}
               </p>
-              <div className="text-sm text-secondary space-y-1">
-                <p>Support: <a href={`tel:${SITE_CONFIG.displayPhone}`} className="hover:text-text font-medium">{SITE_CONFIG.displayPhone}</a></p>
+              <address className="not-italic text-sm text-secondary space-y-1.5">
+                <p>Location: <span className="text-text font-medium">{SITE_CONFIG.cityRegion}</span></p>
+                <p>Phone / WhatsApp: <a href={`tel:${SITE_CONFIG.displayPhone.replace(/\s+/g, '')}`} className="hover:text-text font-medium">{SITE_CONFIG.displayPhone}</a></p>
                 <p>Email: <a href={`mailto:${SITE_CONFIG.supportEmail}`} className="hover:text-text font-medium">{SITE_CONFIG.supportEmail}</a></p>
                 <p>Hours: {SITE_CONFIG.operatingHours}</p>
-              </div>
+              </address>
             </div>
 
             {/* Column 2: Regions */}
@@ -54,6 +55,10 @@ export const Footer: React.FC = () => {
                 <li><Link to="/cabs" className="hover:text-text transition-colors font-medium text-text">Private Outstation Cab Booking</Link></li>
                 <li><Link to="/my-bookings" className="hover:text-text transition-colors">Track Cab Bookings</Link></li>
                 <li><Link to="/packages" className="hover:text-text transition-colors">All Tour Packages</Link></li>
+                <li><Link to="/about" className="hover:text-text transition-colors">About Rawaana</Link></li>
+                <li><Link to="/contact" className="hover:text-text transition-colors">Contact &amp; Support</Link></li>
+                <li><Link to="/privacy" className="hover:text-text transition-colors">Privacy Policy</Link></li>
+                <li><Link to="/terms" className="hover:text-text transition-colors">Terms &amp; Conditions</Link></li>
                 <li><a href="/#faq" className="hover:text-text transition-colors">FAQs & Support</a></li>
               </ul>
               <div className="mt-4">

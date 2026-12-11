@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2,
@@ -13,6 +13,7 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { PARTNER_REPLY_WINDOW } from '../config/partners';
 import { SITE_CONFIG } from '../config/site';
+import { usePageSeo } from '../lib/seo';
 
 const DESTINATIONS = [
   'manali',
@@ -51,7 +52,7 @@ const FIVE_STEPS = [
   {
     step: '5',
     title: 'Review & go live',
-    desc: `Once approved by our team, your property appears by name on matching AadiYatra packages.`,
+    desc: `Once approved by our team, your property appears by name on matching Rawaana packages.`,
   },
 ];
 
@@ -69,15 +70,18 @@ const FAQS = [
     a: 'No upfront listing fee is charged to apply. Commercial settlement terms are agreed directly during our verification call.',
   },
   {
-    q: 'Already invited as an AadiYatra partner?',
+    q: 'Already invited as a Rawaana partner?',
     a: 'Go straight to the Partner Dashboard to sign in and complete your 5-step checklist.',
   },
 ];
 
 export const PartnersPage: React.FC = () => {
-  useEffect(() => {
-    document.title = 'List Your Hotel With AadiYatra | Partner Onboarding';
-  }, []);
+  usePageSeo({
+    title: 'List Your Hotel With Rawaana | Partner Onboarding',
+    description:
+      'Apply to partner your Himachal Pradesh or Uttarakhand hotel, homestay, or resort with Rawaana private holiday packages. Direct partner application with private supplier tariffs.',
+    canonicalPath: '/partners',
+  });
 
   const [hotelName, setHotelName] = useState('');
   const [destination, setDestination] = useState('manali');
@@ -161,7 +165,7 @@ export const PartnersPage: React.FC = () => {
     <div className="min-h-screen w-full flex flex-col bg-bg text-text">
       <Header />
 
-      <main className="flex-1 w-full">
+      <main id="main" className="flex-1 w-full">
         {/* Hero Intro */}
         <section className="section border-b border-line-soft bg-surface/60">
           <div className="container-page max-w-5xl space-y-6">
@@ -181,7 +185,7 @@ export const PartnersPage: React.FC = () => {
 
             <div className="space-y-3 max-w-3xl">
               <h1 className="text-[clamp(2rem,3.6vw,3.2rem)] font-bold text-text tracking-tight leading-[1.1]">
-                List your hotel on AadiYatra tour packages.
+                List your hotel on Rawaana tour packages.
               </h1>
               <p className="text-lg text-text-2 leading-relaxed">
                 A direct partner channel connecting approved Himachal and Uttarakhand hotels, cottages, and homestays with travellers booking private cab-and-stay holidays.
@@ -281,7 +285,7 @@ export const PartnersPage: React.FC = () => {
           <div className="container-page max-w-3xl space-y-6">
             <div className="space-y-2">
               <h2 className="text-2xl sm:text-3xl font-bold text-text">
-                Apply to join AadiYatra
+                Apply to join Rawaana
               </h2>
               <p className="text-base text-text-2">
                 No login needed here. Fill in your property details below and we will get back to you{' '}

@@ -42,7 +42,7 @@ export const CabReviewPage: React.FC = () => {
   const [idempotencyKey] = useState(() => `cab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
   useEffect(() => {
-    document.title = 'Review & Submit Private Cab Request | AadiYatra';
+    document.title = 'Review & Submit Private Cab Request | Rawaana';
   }, []);
 
   // Redirect unauthenticated user to login while keeping draft intact
@@ -468,7 +468,7 @@ export const CabReviewPage: React.FC = () => {
                       className="mt-1 w-4 h-4 accent-accent cursor-pointer"
                     />
                     <span>
-                      I confirm my journey details are accurate and agree to AadiYatra’s private outstation terms and cancellation policy.
+                      I confirm my journey details are accurate and agree to Rawaana’s private outstation terms and cancellation policy.
                     </span>
                   </label>
 

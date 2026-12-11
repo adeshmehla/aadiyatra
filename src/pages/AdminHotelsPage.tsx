@@ -992,7 +992,7 @@ export const AdminHotelsPage: React.FC<AdminHotelsPageProps> = ({
                 { step: '2. Invite', desc: 'You review and send their /partner setup link.' },
                 { step: '3. Owner fills details', desc: 'Owner completes photos, rooms, and rates.' },
                 { step: '4. You review', desc: 'You check readiness and click Approve & publish.' },
-                { step: '5. Live in packages', desc: 'Approved hotels appear to customers on AadiYatra.' },
+                { step: '5. Live in packages', desc: 'Approved hotels appear to customers on Rawaana.' },
                 { step: '6. Booking request', desc: 'Direct hotel booking dispatch (coming soon).' },
               ].map(item => (
                 <div key={item.step} className="p-2.5 rounded-input bg-surface border border-line-soft">
@@ -2386,7 +2386,7 @@ export const AdminHotelsPage: React.FC<AdminHotelsPageProps> = ({
                         onChange={e => setUploadSource(e.target.value as any)}
                         className="min-h-[44px] px-3 rounded-input border border-line text-sm bg-white"
                       >
-                        <option value="aadiyatra-team">Source: AadiYatra Team</option>
+                        <option value="aadiyatra-team">Source: Rawaana Team</option>
                         <option value="hotel-provided">Source: Hotel Provided</option>
                       </select>
                       <input

@@ -118,9 +118,9 @@ function attachAiMiddleware(middlewares, apiKey) {
   });
 }
 
-function aadiYatraAiPlugin(apiKey) {
+function rawaanaAiPlugin(apiKey) {
   return {
-    name: 'aadiyatra-groq-ai-api',
+    name: 'rawaana-groq-ai-api',
     configureServer(server) {
       attachAiMiddleware(server.middlewares, apiKey);
     },
@@ -141,6 +141,6 @@ export default defineConfig(({ mode }) => {
   const apiKey = env.GROQ_API_KEY || process.env.GROQ_API_KEY || '';
 
   return {
-    plugins: [react(), aadiYatraAiPlugin(apiKey)],
+    plugins: [react(), rawaanaAiPlugin(apiKey)],
   };
 });
